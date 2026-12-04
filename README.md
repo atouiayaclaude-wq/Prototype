@@ -1,18 +1,10 @@
-# Prototype
+# Prototype — NEMA platform
 
-NEMA — plateforme de suivi pour une unité de gestion de la salinité de l'eau d'irrigation (palmeraies, Biskra).
+Testable web platform (AR/FR) for the NEMA salinity-treatment system for date-palm farms.
+Demo data and live simulation only: no real measurements, no device connected.
 
-Maquette web statique (un seul fichier `index.html`), bilingue arabe / français, avec une simulation en direct.
-Toutes les valeurs sont des données de démonstration : aucune mesure réelle, aucun appareil connecté.
+Features: roles (admin / technician / farmer), live station simulation, mixing calculator, alerts with editable rules,
+maintenance, results and CSV export, add/delete stations, activity log, command palette (Ctrl+K), light/dark theme,
+3D hero model (three.js), responsive from 360 px to desktop, in-browser unit tests (29), UAT checklist and feedback form.
 
-## Lancer en local
-
-Ouvrir `index.html` dans un navigateur, ou depuis le dossier :
-
-    python -m http.server 8000
-
-puis http://localhost:8000
-
-## Déploiement
-
-Site statique : Vercel détecte `index.html` sans configuration (voir `vercel.json`).
+Static single-file app: open `index.html` or deploy to Vercel.
