@@ -295,6 +295,7 @@ var RN={admin:['مسؤول','Admin'],tech:['تقني','Technicien'],farmer:['ف�
 
 /* ---------- simulation ---------- */
 function tick(s,rand){
+  if(s.live)return;
   rand=rand||Math.random;
   if(!s.online){s.off++;if(s.off===CFG.offTicks)addAlert(s.id,'offline','فقدان الاتصال بالمحطة','Perte de connexion avec la station','bad');return}
   s.off=0;
@@ -324,6 +325,49 @@ var ticker=0;
 function startTicker(){clearInterval(ticker);ticker=0;if(PAUSED)return;ticker=setInterval(function(){ST.forEach(function(s){tick(s)});if(window.liveHook)window.liveHook()},1500/CFG.speed)}
 function togglePause(){PAUSED=!PAUSED;startTicker();if(typeof updateChrome==='function')updateChrome();log('sim_pause',PAUSED?'pause':'play')}
 startTicker();
+/* ---------- LIVE : lecture seule Firebase (REST) pour NM-001 ----------
+   L'URL n'est JAMAIS dans ce fichier (il est public). On l'enregistre dans le navigateur :
+   ouvrir la page avec  ?fb=https://XXXX.firebasedatabase.app   (et  ?fb=off  pour désactiver). */
+var LIVE={url:null,ok:false,last:0,err:'',timer:0};
+(function(){try{var q=new URLSearchParams(location.search).get('fb');
+  if(q==='off')localStorage.removeItem('nema_fburl');
+  else if(q&&/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)\/?$/i.test(q))localStorage.setItem('nema_fburl',q.replace(/\/$/,''));
+  if(q&&history.replaceState)history.replaceState(null,'',location.pathname+location.hash);
+  LIVE.url=localStorage.getItem('nema_fburl')}catch(e){}})();
+var FB_ALERTS={ph_low:['pH منخفض','pH trop bas'],ph_high:['pH مرتفع','pH trop haut'],tds_high:['ملوحة مرتفعة','Salinité trop élevée'],tank_full:['الخزان ممتلئ','Réservoir plein'],auto_start:['بدء التشغيل التلقائي','Démarrage automatique'],safety_stop:['توقف أمان','Arrêt de sécurité'],temp_high:['حرارة مرتفعة','Température élevée']};
+function fbGet(path){return fetch(LIVE.url+'/'+path,{cache:'no-store'}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}
+function fbSec(t){return t>1e12?t/1000:t}
+function liveApplySensors(d){
+  var s=ST.filter(function(x){return x.id==='NM-001'})[0];if(!s||!d||typeof d.tds!=='number')return;
+  if(!s.live){s.live=true;s.farm0=s.farm;s.farm=s.farm+' · LIVE'}
+  var age=d.timestamp?(Date.now()/1000-fbSec(d.timestamp)):null;
+  s.online=age!==null&&age<45;
+  /* ATTENTION : une seule sonde TDS réelle. Elle alimente 'entrée' et 'sortie' ; pas de perméat ni de mélange mesurés. */
+  s.raw=d.tds;s.out=d.tds;s.perm=d.tds;s.x=1;
+  if(typeof d.ph==='number')s.ph=d.ph;
+  s.temp=d.temp;s.level=d.level;s.ts=d.timestamp?fbSec(d.timestamp):null;s.pumpOn=!!d.pump;s.mode='auto';s.manualPump=false}
+function liveApplyHistory(h){
+  var s=ST.filter(function(x){return x.id==='NM-001'})[0];if(!s||!h)return;
+  var v=Object.keys(h).sort().slice(-60).map(function(k){return h[k]}).filter(function(p){return p&&typeof p.tds==='number'}).map(function(p){return Math.round(p.tds)});
+  if(v.length){s.hist=v.slice();s.histRaw=v.slice()}}
+function liveApplyAlerts(a){
+  if(!a)return;var s=ST.filter(function(x){return x.id==='NM-001'})[0];if(!s)return;
+  Object.keys(a).sort().slice(-20).forEach(function(k){var e=a[k];if(!e||!e.type)return;var key='fb_'+k;
+    if(ALERTS.some(function(x){return x.key===key}))return;
+    var lab=FB_ALERTS[e.type]||[e.type,e.type];
+    ALERTS.unshift({id:AID++,st:'NM-001',key:key,ar:lab[0]+(e.v!=null?' ('+e.v+')':''),fr:lab[1]+(e.v!=null?' ('+e.v+')':''),when:e.t?new Date(fbSec(e.t)*1000).toISOString().slice(0,19).replace('T',' '):'',open:false,sev:'warn'})})}
+function livePoll(){
+  if(!LIVE.url||PAUSED&&false)return;
+  Promise.all([fbGet('sensors.json'),fbGet('history.json?orderBy=%22$key%22&limitToLast=60'),fbGet('alerts.json?orderBy=%22$key%22&limitToLast=20')])
+   .then(function(r){liveApplySensors(r[0]);liveApplyHistory(r[1]);liveApplyAlerts(r[2]);LIVE.ok=true;LIVE.err='';LIVE.last=Date.now();var dm=document.getElementById('demo');if(dm&&typeof mount==='function'&&!dm.dataset.live){dm.dataset.live=1;dm.textContent=L('NM-001 = قراءات حقيقية من Firebase (قراءة فقط). باقي المحطات محاكاة.','NM-001 = mesures réelles Firebase (lecture seule). Les autres stations sont simulées.')}if(window.liveHook)window.liveHook()})
+   .catch(function(e){LIVE.ok=false;LIVE.err=String(e&&e.message||e);var s=ST.filter(function(x){return x.id==='NM-001'})[0];if(s&&s.live)s.online=false})}
+LIVE.hist=[];LIVE.n=0;
+function liveLong(){if(!LIVE.url)return;fbGet('history.json?orderBy=%22$key%22&limitToLast=1440').then(function(h){if(!h)return;LIVE.hist=Object.keys(h).sort().map(function(k){return h[k]}).filter(function(p){return p&&typeof p.tds==='number'&&p.t}).map(function(p){return{t:fbSec(p.t),tds:p.tds,ph:p.ph,temp:p.temp,level:p.level,pump:p.pump}});if(window.liveHook)window.liveHook()}).catch(function(){})}
+function liveST(){return ST.filter(function(x){return x.live})[0]||null}
+function liveAge(){var s=liveST();return s&&s.ts?Math.round(Date.now()/1000-s.ts):null}
+function startLive(){clearInterval(LIVE.timer);if(!LIVE.url)return;livePoll();liveLong();LIVE.timer=setInterval(function(){livePoll();if(++LIVE.n%30===0)liveLong()},10000)}
+function setLiveUrl(u){try{if(u)localStorage.setItem('nema_fburl',u);else localStorage.removeItem('nema_fburl')}catch(e){}location.reload()}
+startLive();
 function setTheme(v){THEME=v;if(v==='light'||v==='dark')document.documentElement.setAttribute('data-theme',v);else document.documentElement.removeAttribute('data-theme');savePersist();var m=document.querySelector('meta[name=theme-color]');if(m)m.content=(v==='dark'||(v==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))?'#071619':'#0e8f9b'}
 
 /* ---------- helpers UI ---------- */
@@ -341,7 +385,7 @@ var PAGES=[['home',['الرئيسية','Accueil'],'admin,tech,farmer','op'],['st
 function svgI(n,cls){return '<svg viewBox="0 0 24 24" aria-hidden="true"'+(cls?' class="'+cls+'"':'')+'><path d="'+IC[n]+'"/></svg>'}
 function pill(s){return s==='ok'?'<span class="pill ok">'+L('تخدم','En service')+'</span>':s==='warn'?'<span class="pill warn">'+L('تنبيه','Alerte')+'</span>':'<span class="pill bad">'+L('منقطعة','Hors ligne')+'</span>'}
 function stState(s){if(!s.online)return'off';if(ALERTS.some(function(a){return a.st===s.id&&a.open&&a.sev!=='mute'}))return'warn';return'ok'}
-function rej(s){return s.online&&s.pumpOn?core.rejection(s.raw,s.perm):null}
+function rej(s){return s.online&&s.pumpOn&&!s.live?core.rejection(s.raw,s.perm):null}
 function pct(v){return v==null?'—':(Math.round(v*1000)/10)+'%'}
 function head(t,sub,extra){return '<div class="ph1"><div><h1>'+t+'</h1><p>'+(sub||'')+'</p></div><div class="bar">'+(extra||'')+'</div></div>'}
 
@@ -369,7 +413,7 @@ function chartMove(e){
   var cs=xh.querySelectorAll('circle'),html=D.l[i]?'<b>'+D.l[i]+'</b><br>':'',ty=null;
   D.d.forEach(function(v,k){var y=v[i];if(y==null){cs[k].style.display='none';return}var cy=T+(H-T-B)*(1-y/mx);cs[k].style.display='';cs[k].setAttribute('cx',px);cs[k].setAttribute('cy',cy);if(ty===null)ty=cy;html+='<i style="background:'+D.c[k]+'"></i>'+D.n[k]+': '+y+' ppm<br>'});
   tip.innerHTML=html;tip.classList.add('on');tip.style.left=Math.max(60,Math.min(r.width-60,px/W*r.width))+'px';tip.style.top=((ty===null?T:ty)/H*r.height)+'px'}
-function compareBars(){var S=visST(),mx=Math.max.apply(0,S.map(function(s){return Math.max(s.raw,s.out,s.thr)}))*1.05;
+function compareBars(){var S=visST().filter(function(s){return!s.live}),mx=Math.max.apply(0,S.map(function(s){return Math.max(s.raw,s.out,s.thr)}))*1.05;
   return S.map(function(s){return '<div class="cbar"><b class="mono">'+s.id+'</b><div><div class="tr"><i style="width:'+(s.raw/mx*100).toFixed(1)+'%;background:var(--raw)"></i></div><div class="tr" style="margin-top:4px"><i style="width:'+(s.out/mx*100).toFixed(1)+'%;background:var(--treated)"></i></div></div><span></span><small class="note" style="margin:0">'+Math.round(s.raw)+' → '+Math.round(s.out)+' ppm · '+L('رفض','rejet')+' '+pct(rej(s))+'</small></div>'}).join('')+'<div class="legend"><span><i style="background:var(--raw)"></i>'+L('قبل','Avant')+'</span><span><i style="background:var(--treated)"></i>'+L('بعد','Après')+'</span></div>'}
 
 /* ---------- 3D hero model (three.js r128). Particles follow the live simulation. ---------- */
@@ -454,20 +498,27 @@ function delBtn(s){return can('users')&&EXTRA.some(function(e){return e.id===s.i
 var V={};
 
 /* ---------- home ---------- */
-function cardHTML(s){return '<div class="card scard" id="c-'+s.id+'" data-go="s-'+s.id.toLowerCase().replace('-','')+'" tabindex="0" role="link"><div class="row2" style="border:0;padding:0"><b>'+s.id+' · '+s.farm+'</b><span data-f="pill"></span></div><div class="note" style="margin:0">'+s.commune+'</div><div class="big"><span data-f="out"></span><i>ppm '+L('خارج','sortie')+'</i></div>'+spark(s.hist,'var(--treated)',s.id)+'<div class="note" style="margin:0" data-f="pump"></div></div>'}
-function cardUpdate(s){var c=$('#c-'+s.id);if(!c)return;var st=stState(s);c.className='card scard'+(st==='ok'?'':' '+st);c.querySelector('[data-f=pill]').innerHTML=pill(st);c.querySelector('[data-f=out]').textContent=s.online?Math.round(s.out):'—';
+function cardHTML(s){return '<div class="card scard" id="c-'+s.id+'" data-go="s-'+s.id.toLowerCase().replace('-','')+'" tabindex="0" role="link"><div class="row2" style="border:0;padding:0"><b>'+s.id+' · '+s.farm+' <span data-f="tag"></span></b><span data-f="pill"></span></div><div class="note" style="margin:0">'+s.commune+'</div><div class="big"><span data-f="out"></span><i data-f="unit"></i></div>'+spark(s.hist,'var(--treated)',s.id)+'<div class="note" style="margin:0" data-f="pump"></div></div>'}
+function cardUpdate(s){var c=$('#c-'+s.id);if(!c)return;var st=stState(s);c.className='card scard'+(st==='ok'?'':' '+st);c.querySelector('[data-f=pill]').innerHTML=pill(st);c.querySelector('[data-f=tag]').innerHTML=tagH(s);c.querySelector('[data-f=unit]').textContent=s.live?'ppm '+L('الخزان','réservoir'):'ppm '+L('خارج','sortie');c.querySelector('[data-f=out]').textContent=s.online?Math.round(s.out):'—';
   c.querySelector('[data-f=pump]').innerHTML='<span class="dot '+(s.online&&s.pumpOn?'on':'')+'"></span>'+(s.online?(s.pumpOn?L('المضخة تشتغل','Pompe en marche'):L('المضخة متوقفة','Pompe à l’arrêt')):L('لا اتصال','Pas de connexion'));
   var d=sparkD(s.hist,200,42);c.querySelector('[data-sl]').setAttribute('d',d);c.querySelector('[data-sa]').setAttribute('d',d?d+'L200 42L0 42Z':'')}
+function tagH(s){return s.live?'<span class="pill ok">'+L('حقيقي','Réel')+'</span>':(LIVE.url?'<span class="pill mute">'+L('محاكاة','Démo')+'</span>':'')}
 function kpiIc(ic,cls,lab,val,unit){return '<div class="card kpi ic"><div class="ki '+cls+'"><svg viewBox="0 0 24 24"><path d="'+IC[ic]+'"/></svg></div><div><small>'+lab+'</small><b>'+val+(unit?'<i>'+unit+'</i>':'')+'</b></div></div>'}
 function heroHTML(login){
-  return '<section class="hero2" aria-label="NEMA"><div style="align-self:center"><span class="eyebrow"><span class="dot on"></span>'+L('محاكاة حية ببيانات تجريبية','Simulation en direct, données de démo')+'</span><h1>'+L('تسيير ذكي لـ<em>ملوحة</em> مياه السقي','Gestion intelligente de la <em>salinité</em> de l’eau d’irrigation')+'</h1><p>'+L('معالجة جزئية بالتناضح العكسي مع خلط حسب هدف الملوحة الذي تتحمله نخلتك، وقراءات pH وTDS على هاتفك.','Traitement partiel par osmose inverse avec mélange selon la salinité tolérable par le palmier, et mesures pH/TDS sur votre téléphone.')+'</p>'+
+  return '<section class="hero2" aria-label="NEMA"><div style="align-self:center"><span class="eyebrow"><span class="dot on"></span>'+(LIVE.url?L('NM-001 حقيقية + محطات محاكاة','NM-001 réelle + stations de démo'):L('محاكاة حية ببيانات تجريبية','Simulation en direct, données de démo'))+'</span><h1>'+L('تسيير ذكي لـ<em>ملوحة</em> مياه السقي','Gestion intelligente de la <em>salinité</em> de l’eau d’irrigation')+'</h1><p>'+L('معالجة جزئية بالتناضح العكسي مع خلط حسب هدف الملوحة الذي تتحمله نخلتك، وقراءات pH وTDS على هاتفك.','Traitement partiel par osmose inverse avec mélange selon la salinité tolérable par le palmier, et mesures pH/TDS sur votre téléphone.')+'</p>'+
   (login?'':'<div class="bar"><button class="btn lg" data-go="sim">'+L('جربي حاسبة الخلط','Essayer le simulateur')+'</button><button class="btn ghost lg" data-go="uat">'+L('ابدئي جلسة التجربة','Lancer la session de test')+'</button></div><div class="hstats"><div class="hstat"><small>'+L('محطات متصلة','Stations en ligne')+'</small><b id="hs-on">—</b></div><div class="hstat"><small>'+L('متوسط TDS الخارج','TDS sortie moyen')+'</small><b id="hs-out">—</b></div></div>')+'</div>'+
   '<div class="h3stage"><div class="h3hint">'+L('اسحبي للتدوير','Glissez pour tourner')+'</div><div class="h3box" id="h3" role="img" aria-label="'+L('نموذج ثلاثي الأبعاد لوحدة NEMA','Modèle 3D de l’unité NEMA')+'"></div><div class="h3chips" id="h3c"></div></div></section>'}
 V.home=function(){return heroHTML(false)+'<div class="grid g4" id="hm-kpi"></div><div class="scards" id="hm-cards"></div><div class="grid g2"><div class="card" id="hm-al"></div><div class="card" id="hm-mt"></div></div>'};
+function realBox(lv){var o=lv.online,ag=liveAge();
+  return '<div class="card" style="grid-column:1/-1;border-color:var(--good)"><div class="row2" style="border:0;padding:0 0 6px"><b>'+lv.id+' · '+L('المحطة الحقيقية','Station réelle')+' <span class="pill ok">'+L('حقيقي','Réel')+'</span></b><span>'+pill(stState(lv))+'</span></div><div class="grid g4">'+
+  kpiIc('results','',L('TDS الخزان','TDS réservoir'),o?Math.round(lv.out):'—','ppm')+kpiIc('sim','','pH',o?lv.ph.toFixed(2):'—')+kpiIc('home','',L('الحرارة','Température'),o&&typeof lv.temp==='number'?lv.temp.toFixed(1):'—','°C')+kpiIc('stations','',L('مستوى الخزان','Niveau réservoir'),o&&typeof lv.level==='number'?Math.round(lv.level):'—','%')+
+  '</div><p class="note">'+L('المضخة: ','Pompe : ')+(o?(lv.pumpOn?L('تشتغل','en marche'):L('متوقفة','à l’arrêt')):'—')+' · '+L('آخر قراءة: ','Dernière mesure : ')+(ag===null?'—':ag<120?L('منذ ','il y a ')+ag+' s':L('منذ ','il y a ')+Math.round(ag/60)+' min')+' · '+L('قراءة فقط، التحكم من تطبيق NEMA.','Lecture seule ; pilotage depuis l’application NEMA.')+'</p></div>'}
 function homeLive(){
   var kp=$('#hm-kpi');if(!kp)return;var S=visST(),act=S.filter(function(s){return s.online}),on=act.length,open=visAL().filter(function(a){return a.open}).length,
     ai=Math.round(act.reduce(function(a,s){return a+s.raw},0)/(act.length||1)),ao=Math.round(act.reduce(function(a,s){return a+s.out},0)/(act.length||1));
-  kp.innerHTML=kpiIc('stations','',L('محطات متصلة','Stations en ligne'),on,'/ '+S.length)+kpiIc('alerts',open?'bad':'',L('تنبيهات مفتوحة','Alertes ouvertes'),open)+kpiIc('results','raw',L('متوسط TDS الداخل','TDS entrée moyen'),ai,'ppm')+kpiIc('sim','',L('متوسط TDS الخارج','TDS sortie moyen'),ao,'ppm');
+  var lv=S.filter(function(s){return s.live})[0],dl='';
+  if(lv){var dm=act.filter(function(s){return!s.live});dl=' ('+L('محاكاة','démo')+')';ai=Math.round(dm.reduce(function(a,s){return a+s.raw},0)/(dm.length||1));ao=Math.round(dm.reduce(function(a,s){return a+s.out},0)/(dm.length||1))}
+  kp.innerHTML=(lv?realBox(lv):'')+kpiIc('stations','',L('محطات متصلة','Stations en ligne'),on,'/ '+S.length)+kpiIc('alerts',open?'bad':'',L('تنبيهات مفتوحة','Alertes ouvertes'),open)+(lv&&!S.some(function(s){return!s.live})?'':kpiIc('results','raw',L('متوسط TDS الداخل','TDS entrée moyen')+dl,ai,'ppm')+kpiIc('sim','',L('متوسط TDS الخارج','TDS sortie moyen')+dl,ao,'ppm'));
   var a=$('#hs-on');if(a)a.textContent=on+' / '+S.length;var b=$('#hs-out');if(b)b.textContent=ao+' ppm';
   var cc=$('#hm-cards');if(cc){var ids=S.map(function(s){return s.id}).join();if(cc.dataset.ids!==ids){cc.innerHTML=S.map(cardHTML).join('');cc.dataset.ids=ids}S.forEach(cardUpdate)}
   var al=$('#hm-al');if(al)al.innerHTML='<h2>'+L('آخر التنبيهات','Dernières alertes')+'</h2>'+(visAL().slice(0,4).map(function(x){return '<div class="row2"><span>'+x.st+' · '+(LANG==='ar'?x.ar:x.fr)+'</span>'+(x.open?'<span class="pill '+x.sev+'">'+L('مفتوح','Ouverte')+'</span>':'<span class="pill ok">'+L('تمت','Traitée')+'</span>')+'</div>'}).join('')||'<p class="note">'+L('لا توجد تنبيهات.','Aucune alerte.')+'</p>');
@@ -498,6 +549,7 @@ V.settings=function(){
   return head(L('الإعدادات','Paramètres'),L('المظهر والمحاكاة وقواعد التنبيه','Apparence, simulation et règles d’alerte'))+
   '<div class="grid g2"><div class="card"><h2>'+L('المظهر واللغة','Apparence et langue')+'</h2>'+R(L('المظهر','Thème'),'<span class="seg" id="sg-theme"><button data-v="auto">'+L('تلقائي','Auto')+'</button><button data-v="light">'+L('فاتح','Clair')+'</button><button data-v="dark">'+L('داكن','Sombre')+'</button></span>')+R(L('اللغة','Langue'),'<span class="seg" id="sg-lang"><button data-v="ar">العربية</button><button data-v="fr">Français</button></span>')+'</div>'+
   '<div class="card"><h2>'+L('المحاكاة','Simulation')+'</h2>'+R(L('السرعة','Vitesse'),'<span class="seg" id="sg-speed"><button data-v="1">1×</button><button data-v="2">2×</button><button data-v="4">4×</button></span>')+R(L('الحالة','État'),'<button class="btn sm ghost" id="sp-pause"></button>')+R(L('بيانات العرض','Données de démo'),'<button class="btn sm danger" id="sp-reset">'+L('إعادة الضبط','Réinitialiser')+'</button>')+'<p class="note">'+L('إعادة الضبط تحذف المحطات المضافة والتنبيهات وتعيد العتبات.','La réinitialisation supprime les stations ajoutées et les alertes, et rétablit les seuils.')+'</p></div></div>'+
+  '<div class="card"><h2>'+L('الربط بـ Firebase (قراءة فقط)','Connexion Firebase (lecture seule)')+'</h2><p class="note" style="margin:0 0 8px">'+L('الرابط يتحفظ في هذا المتصفح فقط، ولا يكتب في الملف العام. NM-001 تولي المحطة الحقيقية.','L’URL reste dans ce navigateur uniquement, jamais dans le fichier public. NM-001 devient la station réelle.')+'</p><div class="bar"><input type="text" id="fb-url" dir="ltr" placeholder="https://xxxx.firebasedatabase.app" value="'+esc(LIVE.url||'')+'" style="flex:1;min-width:220px"><button class="btn sm" id="fb-save" type="button">'+L('ربط','Connecter')+'</button>'+(LIVE.url?'<button class="btn sm danger" id="fb-off" type="button">'+L('فصل','Déconnecter')+'</button>':'')+'</div><div class="err" id="fb-err"></div><p class="note" id="fb-st"></p></div>'+
   '<div class="card"><h2>'+L('قواعد التنبيه','Règles d’alerte')+'</h2><form id="cfgf" class="grid" style="gap:14px" novalidate><div class="form">'+
   '<label class="f" for="c-of">'+L('تجاوز العتبة (%)','Dépassement du seuil (%)')+'<input type="number" id="c-of" min="102" max="200" step="1" value="'+Math.round(CFG.overFactor*100)+'"></label>'+
   '<label class="f" for="c-ot">'+L('قراءات متتالية للتنبيه','Mesures consécutives')+'<input type="number" id="c-ot" min="1" max="10" value="'+CFG.overTicks+'"></label>'+
@@ -510,11 +562,14 @@ V.settings.after=function(){
   function seg(id,val,fn){var el=$('#'+id);el.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b.dataset.v===String(val))});el.onclick=function(e){var v=e.target.dataset&&e.target.dataset.v;if(v!==undefined&&v!==''){fn(v)}}}
   function refresh(){seg('sg-theme',THEME,function(v){setTheme(v);refresh()});seg('sg-lang',LANG,function(v){setLang(v)});seg('sg-speed',CFG.speed,function(v){CFG.speed=+v;savePersist();startTicker();refresh()});$('#sp-pause').textContent=PAUSED?L('استئناف','Reprendre'):L('إيقاف مؤقت','Mettre en pause')}
   refresh();$('#sp-pause').onclick=function(){togglePause();refresh()};
+  $('#fb-save').onclick=function(){var u=$('#fb-url').value.trim().replace(/\/$/,'');if(!/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*\.(firebaseio\.com|firebasedatabase\.app)$/i.test(u)){$('#fb-err').textContent=L('رابط غير صحيح: لازم يبدا بـ https وينتهي بـ firebasedatabase.app','URL invalide : https://….firebasedatabase.app');return}setLiveUrl(u)};
+  var fo=$('#fb-off');if(fo)fo.onclick=function(){setLiveUrl(null)};V.settings.live();
   $('#sp-reset').onclick=function(){confirmDlg(L('إعادة ضبط بيانات العرض؟','Réinitialiser les données de démo ?'),L('تحذف المحطات المضافة والتنبيهات وسجل النشاط.','Supprime les stations ajoutées, les alertes et le journal.'),function(){resetDemo();toast(L('تمت إعادة الضبط','Données réinitialisées'));render(true)})};
   $('#cfg-def').onclick=function(){CFG=cfgDefaults();savePersist();startTicker();toast(L('رجعت القيم الافتراضية','Valeurs par défaut rétablies'));render(true)};
   $('#cfgf').onsubmit=function(e){e.preventDefault();var c={overFactor:+$('#c-of').value/100,overTicks:+$('#c-ot').value,offTicks:+$('#c-ft').value,deadband:+$('#c-db').value,phTreated:[+$('#c-tl').value,+$('#c-th').value],phRaw:[+$('#c-rl').value,+$('#c-rh').value],speed:CFG.speed},bad=core.validateCfg(c);
     if(bad.length){$('#cfg-err').textContent=L('قيم غير صحيحة: ','Valeurs invalides : ')+bad.join(', ');return}CFG=c;savePersist();log('cfg_save');toast(L('تم حفظ القواعد','Règles enregistrées'))}};
 
+V.settings.live=function(){var e=$('#fb-st');if(!e)return;e.innerHTML=!LIVE.url?L('غير مربوط: كل المحطات محاكاة.','Non connecté : toutes les stations sont simulées.'):LIVE.ok?'<span class="pill ok">'+L('مربوط','Connecté')+'</span> '+L('آخر جلب: ','Dernière lecture : ')+new Date(LIVE.last).toTimeString().slice(0,8)+' · '+LIVE.hist.length+' '+L('نقطة تاريخ','points d’historique'):'<span class="pill bad">'+L('خطأ','Erreur')+'</span> '+esc(LIVE.err||L('في الانتظار…','en attente…'))};
 /* ---------- activity (audit log) ---------- */
 var EVN={open_station:['فتح صفحة محطة','Station consultée'],set_threshold:['تغيير العتبة','Seuil modifié'],pump_toggle:['تشغيل/إيقاف المضخة','Pompe commandée'],scenario_salty:['سيناريو: بئر أملح','Scénario : puits plus salé'],scenario_foul:['سيناريو: انسداد الغشاء','Scénario : colmatage'],scenario_off:['سيناريو: قطع الاتصال','Scénario : coupure'],scenario_reset:['إعادة الوضع العادي','Rétablissement'],ack_alert:['معالجة تنبيه','Alerte traitée'],maint_done:['صيانة منجزة','Maintenance faite'],calc_used:['استعمال الحاسبة','Simulateur utilisé'],copy_csv:['نسخ CSV','CSV copié'],lang_switch:['تغيير اللغة','Langue changée'],role_switch:['تغيير الدور','Rôle changé'],station_add:['إضافة محطة','Station ajoutée'],station_del:['حذف محطة','Station supprimée'],cfg_save:['حفظ قواعد التنبيه','Règles enregistrées'],palette:['لوحة الأوامر','Palette de commandes'],theme:['تغيير المظهر','Thème changé']};
 var AF2={r:'',q:''};
@@ -529,11 +584,11 @@ V.activity.live2=null;
 function gid(id){return ST.filter(function(x){return 'nm'+x.id.slice(3)===id})[0]}
 V.station=function(id){
   var s=gid(id);if(!s||visST().indexOf(s)<0)return head(L('محطة غير موجودة','Station introuvable'),'');
-  return head(s.id+' · '+s.farm,s.commune+' · '+L('محاكاة حية','simulation en direct'),'<a class="btn ghost sm" href="#stations" style="text-decoration:none">'+L('رجوع','Retour')+'</a>'+delBtn(s))+
+  return head(s.id+' · '+s.farm,s.commune+' · '+(s.live?L('قراءات حقيقية · قراءة فقط','mesures réelles · lecture seule'):L('محاكاة حية','simulation en direct')),'<a class="btn ghost sm" href="#stations" style="text-decoration:none">'+L('رجوع','Retour')+'</a>'+delBtn(s))+
   '<div class="card"><h2>'+L('مسار الماء','Circuit de l’eau')+'</h2><div class="flow" id="lv-flow"></div></div>'+
   '<div class="grid g4" id="lv-kpi"></div>'+
   '<div class="grid g2"><div class="card"><h2>TDS '+L('مباشر','en direct')+'</h2><div id="lv-chart"></div><div class="gauge" id="lv-gauge"></div></div>'+
-  '<div class="card"><h2>'+L('التحكم','Contrôle')+'</h2>'+
+  '<div class="card" id="lv-ctl"><h2>'+L('التحكم','Contrôle')+'</h2>'+
    '<div class="row2"><span>'+L('وضع المضخة','Mode pompe')+'</span><span class="seg" id="modeseg"><button data-m="auto">'+L('تلقائي','Auto')+'</button><button data-m="manual"'+guard('pump')+'>'+L('يدوي','Manuel')+'</button></span></div>'+
    '<div class="row2"><span>'+L('تشغيل يدوي','Marche manuelle')+'</span><button class="btn sm ghost" id="pumpbtn"'+guard('pump')+'></button></div>'+
    '<div class="row2"><span>'+L('عتبة الملوحة (ppm)','Seuil de salinité (ppm)')+'</span><span class="bar"><input type="number" id="thr" value="'+s.thr+'" step="50" min="500" max="6000" style="width:92px"'+guard('threshold')+'><button class="btn sm" id="setthr"'+guard('threshold')+'>'+L('حفظ','Enregistrer')+'</button></span></div>'+
@@ -548,18 +603,24 @@ V.station=function(id){
   '<div class="card"><h2>'+L('سجل التدخلات','Journal des interventions')+'</h2><div id="lg"></div></div></div>'};
 function liveStation(s){
   var o=s.online;
-  $('#lv-flow').innerHTML='<div class="node raw"><small>'+L('البئر','Puits')+'</small><b>'+(o?Math.round(s.raw):'—')+' ppm</b></div><span class="arrow">→</span><div class="node"><small>'+L('ترشيح أولي','Pré-filtre')+'</small><b>✓</b></div><span class="arrow">→</span>'+
-   '<div class="branches"><div class="node"><small>'+L('تجاوز (خام)','Bypass (brut)')+'</small><b>'+(o&&s.pumpOn?Math.round(s.x*100):100)+'%</b></div><div class="node"><small>RO · '+L('ماء منقى','perméat')+'</small><b>'+(o&&s.pumpOn?Math.round(s.perm):'—')+' ppm</b></div></div><span class="arrow">→</span>'+
+  if(!s.live)$('#lv-flow').innerHTML='<div class="node raw"><small>'+L('البئر','Puits')+'</small><b>'+(o?Math.round(s.raw):'—')+' ppm</b></div><span class="arrow">→</span><div class="node"><small>'+L('ترشيح أولي','Pré-filtre')+'</small><b>✓</b></div><span class="arrow">→</span>'+
+   '<div class="branches"><div class="node"><small>'+L('تجاوز (خام)','Bypass (brut)')+'</small><b>'+(s.live?'—':(o&&s.pumpOn?Math.round(s.x*100):100))+'%</b></div><div class="node"><small>RO · '+L('ماء منقى','perméat')+'</small><b>'+(o&&s.pumpOn&&!s.live?Math.round(s.perm):'—')+' ppm</b></div></div><span class="arrow">→</span>'+
    '<div class="node out"><small>'+L('خلط · الخروج','Mélange · sortie')+'</small><b>'+(o?Math.round(s.out):'—')+' ppm</b></div><span class="arrow">→</span><div class="node"><small>'+L('النخيل','Palmeraie')+'</small><b>'+(o&&s.out<=s.thr*1.15?L('جيد','OK'):L('انتبه','À surveiller'))+'</b></div>';
   var r=rej(s);
-  $('#lv-kpi').innerHTML='<div class="card kpi"><small>TDS '+L('داخل','entrée')+'</small><b style="color:var(--raw)">'+(o?Math.round(s.raw):'—')+'<i>ppm</i></b></div><div class="card kpi"><small>TDS '+L('خارج','sortie')+'</small><b style="color:var(--treated)">'+(o?Math.round(s.out):'—')+'<i>ppm</i></b></div><div class="card kpi"><small>pH</small><b>'+(o?s.ph.toFixed(1):'—')+'</b></div><div class="card kpi"><small>'+L('نسبة الرفض','Taux de rejet')+'</small><b>'+pct(r)+'</b></div>';
-  $('#lv-chart').innerHTML=chart([{n:L('قبل المعالجة','Avant traitement'),c:'var(--raw)',v:s.histRaw},{n:L('بعد المعالجة','Après traitement'),c:'var(--treated)',v:s.hist}],s.thr,'TDS',[L('قبل','Il y a')+' '+Math.round((s.hist.length-1)*1.5/CFG.speed)+' s',L('الآن','Maintenant')],liveLabs(s.hist.length));reHover();
+  if(s.live){$('#lv-kpi').innerHTML='<div class="card kpi"><small>TDS '+L('الخزان (حقيقي)','réservoir (réel)')+'</small><b style="color:var(--treated)">'+(o?Math.round(s.out):'—')+'<i>ppm</i></b></div><div class="card kpi"><small>pH</small><b>'+(o?s.ph.toFixed(2):'—')+'</b></div><div class="card kpi"><small>'+L('الحرارة','Température')+'</small><b>'+(o&&typeof s.temp==='number'?s.temp.toFixed(1):'—')+'<i>°C</i></b></div><div class="card kpi"><small>'+L('مستوى الخزان','Niveau réservoir')+'</small><b>'+(o&&typeof s.level==='number'?Math.round(s.level):'—')+'<i>%</i></b></div>';
+   $('#lv-chart').innerHTML=chart([{n:'TDS '+L('الخزان (حقيقي)','réservoir (réel)'),c:'var(--treated)',v:s.hist}],s.thr,'TDS',[L('قبل ساعة','Il y a 1 h'),L('الآن','Maintenant')],[]);reHover();$('#lv-flow').innerHTML='<p class="note" style="margin:0">'+L('محطة حقيقية: محسّس TDS واحد في الخزان. «قبل/بعد» والخلط غير مقاسين بعد.','Station réelle : une seule sonde TDS (réservoir). Avant/après et mélange pas encore mesurés.')+'</p>';}
+  else $('#lv-kpi').innerHTML='<div class="card kpi"><small>TDS '+L('داخل','entrée')+'</small><b style="color:var(--raw)">'+(o?Math.round(s.raw):'—')+'<i>ppm</i></b></div><div class="card kpi"><small>TDS '+L('خارج','sortie')+'</small><b style="color:var(--treated)">'+(o?Math.round(s.out):'—')+'<i>ppm</i></b></div><div class="card kpi"><small>pH</small><b>'+(o?s.ph.toFixed(1):'—')+'</b></div><div class="card kpi"><small>'+L('نسبة الرفض','Taux de rejet')+'</small><b>'+pct(r)+'</b></div>';
+  if(!s.live)$('#lv-chart').innerHTML=chart([{n:L('قبل المعالجة','Avant traitement'),c:'var(--raw)',v:s.histRaw},{n:L('بعد المعالجة','Après traitement'),c:'var(--treated)',v:s.hist}],s.thr,'TDS',[L('قبل','Il y a')+' '+Math.round((s.hist.length-1)*1.5/CFG.speed)+' s',L('الآن','Maintenant')],liveLabs(s.hist.length));reHover();
   var sc=Math.max(s.thr*1.6,s.raw),g=$('#lv-gauge');g.innerHTML='<div class="fill '+(o&&s.out>s.thr*1.15?'over':'')+'" style="width:'+(o?Math.min(100,s.out/sc*100):0)+'%"></div><div class="mk" style="inset-inline-start:'+(s.thr/sc*100)+'%"><span>'+L('الهدف','Cible')+' '+s.thr+'</span></div>';
+  var ctl=$('#lv-ctl');if(s.live&&ctl&&!ctl.dataset.live){ctl.dataset.live='1';ctl.innerHTML='<h2>'+L('التحكم','Contrôle')+'</h2><div class="row2"><span>'+L('المضخة الآن','Pompe actuellement')+'</span><span id="lv-pump"></span></div><p class="note"><span class="pill mute">'+L('غير متصل بالجهاز','Non connecté à l’appareil')+'</span> '+L('هذه المنصة تقرأ فقط. العتبة وتشغيل المضخة يتحكم فيهما من تطبيق NEMA. أزرار المحاكاة غير متاحة لمحطة حقيقية.','Cette plateforme est en lecture seule. Le seuil et la pompe se pilotent depuis l’application NEMA. Les scénarios de simulation ne s’appliquent pas à une station réelle.')+'</p>'}
+  var lp=$('#lv-pump');if(lp)lp.innerHTML=o?(s.pumpOn?'<span class="pill ok">'+L('تشتغل','En marche')+'</span>':'<span class="pill mute">'+L('متوقفة','À l’arrêt')+'</span>'):'—';
+  if(!$('#pumpbtn'))return;
   $('#pumpbtn').textContent=s.mode==='manual'?(s.manualPump?L('إيقاف','Arrêter'):L('تشغيل','Démarrer')):L('الوضع تلقائي','Mode auto');
-  $('#pumpbtn').disabled=!can('pump')||s.mode!=='manual';
+  $('#pumpbtn').disabled=!can('pump')||s.mode!=='manual'||!!s.live;
   document.querySelectorAll('#modeseg button').forEach(function(b){b.classList.toggle('on',b.dataset.m===s.mode)});
   $('#lg').innerHTML=LOGS.filter(function(l){return l.st===s.id}).map(function(l){return '<div class="row2"><span>'+l.when+'</span><span>'+(LANG==='ar'?l.ar:l.fr)+'</span></div>'}).join('')||'<p class="note">'+L('لا يوجد تدخل مسجل.','Aucune intervention.')+'</p>'}
 V.station.after=function(id){var s=gid(id);if(!s||visST().indexOf(s)<0)return;log('open_station',s.id);liveStation(s);var db=$('#delst');if(db)db.onclick=function(){confirmDlg(L('حذف المحطة؟','Supprimer la station ?'),s.id+' · '+s.farm,function(){ST.splice(ST.indexOf(s),1);EXTRA=EXTRA.filter(function(e){return e.id!==s.id});ALERTS=ALERTS.filter(function(a){return a.st!==s.id});savePersist();log('station_del',s.id);toast(s.id+' · '+L('حُذفت','supprimée'));location.hash='stations'})};
+  if(!$('#modeseg'))return;
   $('#modeseg').onclick=function(e){var m=e.target.dataset.m;if(m&&can('pump')){s.mode=m;if(m==='manual')s.manualPump=s.pumpOn;liveStation(s)}};
   $('#pumpbtn').onclick=function(){s.manualPump=!s.manualPump;log('pump_toggle',s.id+' '+(s.manualPump?'ON':'OFF'));LOGS.push({st:s.id,when:ds(TODAY)+' '+nowT(),ar:'تشغيل/إيقاف يدوي للمضخة',fr:'Marche/arrêt manuel de la pompe'});tick(s);liveStation(s)};
   $('#setthr').onclick=function(){var v=+$('#thr').value;if(v>=500&&v<=6000){s.thr=v;savePersist();log('set_threshold',s.id+' → '+v);toast(s.id+' · '+L('العتبة','seuil')+' '+v+' ppm');LOGS.push({st:s.id,when:ds(TODAY)+' '+nowT(),ar:'تغيير العتبة إلى '+v,fr:'Seuil modifié à '+v});$('#thrm').textContent=L('تم التغيير في المحاكاة (لا يصل لجهاز حقيقي).','Modifié dans la simulation (aucun appareil réel).');liveStation(s)}else $('#thrm').textContent=L('العتبة بين 500 و 6000 ppm.','Le seuil doit être entre 500 et 6000 ppm.')};
@@ -622,20 +683,30 @@ var HS=null;
 function histSeries(s){var r=s.id.charCodeAt(4)*7,a=[],b=[];function R(){r=(r*9301+49297)%233280;return r/233280}for(var i=0;i<30;i++){var rw=s.base*(.95+R()*.1);a.push(Math.round(rw));b.push(Math.round(s.thr*(.88+R()*.2)))}return{raw:a,out:b}}
 V.results=function(){
   var S=visST();HS=HS&&S.some(function(s){return s.id===HS})?HS:S[0].id;
-  var rows=S.map(function(s){return[s.id,s.farm,s.commune,Math.round(s.raw),Math.round(s.out),s.online&&s.pumpOn?Math.round(core.rejection(s.raw,s.perm)*1000)/10:'']}),
+  var rows=S.map(function(s){return[s.id,s.farm,s.commune,s.live?'':Math.round(s.raw),Math.round(s.out),s.online&&s.pumpOn&&!s.live?Math.round(core.rejection(s.raw,s.perm)*1000)/10:'']}),
       csv=core.toCSV(['station','farm','commune','tds_in_ppm','tds_out_ppm','rejection_pct'],rows);
   return head(L('النتائج والتقارير','Résultats et rapports'),L('نسبة الرفض = 1 − TDS الخروج ÷ TDS الدخول','Taux de rejet = 1 − TDS sortie ÷ TDS entrée'),'<select id="hs" style="width:200px">'+S.map(function(s){return '<option value="'+s.id+'"'+(s.id===HS?' selected':'')+'>'+s.id+' · '+s.farm+'</option>'}).join('')+'</select>')+
   '<div class="card"><h2>'+L('آخر 30 يوم (بيانات تجريبية)','30 derniers jours (données de démonstration)')+'</h2><div id="hc"></div></div>'+
-  '<div class="card tw"><h2>'+L('الوضع الحالي','État actuel')+'</h2><table><thead><tr><th>'+L('المحطة','Station')+'</th><th>TDS '+L('قبل','avant')+'</th><th>TDS '+L('بعد','après')+'</th><th>'+L('نسبة الرفض','Taux de rejet')+'</th><th>'+L('تكلفة m³','Coût m³')+'</th></tr></thead><tbody>'+S.map(function(s){return '<tr><td class="mono">'+s.id+'</td><td>'+Math.round(s.raw)+'</td><td>'+Math.round(s.out)+'</td><td>'+pct(rej(s))+'</td><td><span class="pill mute">'+L('غير مقاسة','non mesuré')+'</span></td></tr>'}).join('')+'</tbody></table></div>'+
+  '<div class="card tw"><h2>'+L('الوضع الحالي','État actuel')+'</h2><table><thead><tr><th>'+L('المحطة','Station')+'</th><th>TDS '+L('قبل','avant')+'</th><th>TDS '+L('بعد','après')+'</th><th>'+L('نسبة الرفض','Taux de rejet')+'</th><th>'+L('تكلفة m³','Coût m³')+'</th></tr></thead><tbody>'+S.map(function(s){return '<tr><td class="mono">'+s.id+' '+tagH(s)+'</td><td>'+(s.live?'—':Math.round(s.raw))+'</td><td>'+Math.round(s.out)+(s.live?' <small>('+L('الخزان','réservoir')+')</small>':'')+'</td><td>'+pct(rej(s))+'</td><td><span class="pill mute">'+L('غير مقاسة','non mesuré')+'</span></td></tr>'}).join('')+'</tbody></table></div>'+
   '<div class="card"><h2>'+L('مقارنة قبل وبعد (الآن)','Avant / après (maintenant)')+'</h2><div id="cmpb"></div></div>'+'<div class="grid g2"><div class="card"><h2>'+L('تصدير CSV','Export CSV')+'</h2><textarea class="csv" id="csv" readonly>'+csv+'</textarea><div class="bar" style="margin-top:8px"><button class="btn sm" id="cp">'+L('نسخ','Copier')+'</button><span class="msg" id="cm"></span></div><p class="note">'+L('تحميل الملف وPDF يتطلب ربط الخادم. انسخي النص والصقيه في Excel.','Le téléchargement de fichier/PDF demande un serveur. Copiez puis collez dans Excel.')+'</p></div>'+
   '<div class="card" id="rep"></div></div>'};
+function realHist24(){var now=Date.now()/1000,b={};LIVE.hist.forEach(function(p){var a=now-p.t;if(a<0||a>86400)return;var k=Math.floor(a/3600);(b[k]=b[k]||[]).push(p.tds)});var v=[],lb=[];for(var k=23;k>=0;k--){var a=b[k];v.push(a?Math.round(a.reduce(function(x,y){return x+y},0)/a.length):null);lb.push('-'+k+' h')}return{v:v,lb:lb}}
+function realCSV(){return core.toCSV(['datetime_utc','tds_ppm','ph','temp_c','level_pct','pump'],LIVE.hist.map(function(p){return[new Date(p.t*1000).toISOString().slice(0,19).replace('T',' '),p.tds,p.ph==null?'':p.ph,p.temp==null?'':p.temp,p.level==null?'':p.level,p.pump?1:0]}))}
+function realReport(){var H=LIVE.hist,n=H.length;if(!n)return '<h2>'+L('تقرير المحطة الحقيقية','Rapport station réelle')+'</h2><p class="note">'+L('التاريخ يتحمل، ولا ما كاين حتى نقطة بعد.','Historique en chargement, ou aucun point pour l’instant.')+'</p>';
+  var t=H.map(function(p){return p.tds}),ph=H.filter(function(p){return typeof p.ph==='number'}).map(function(p){return p.ph}),av=function(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:null},pn=H.filter(function(p){return p.pump}).length,
+  d=function(x){return new Date(x*1000).toISOString().slice(0,16).replace('T',' ')};
+  return '<h2>'+L('تقرير المحطة الحقيقية','Rapport station réelle')+' <span class="pill ok">'+L('حقيقي','Réel')+'</span></h2>'+[[L('الفترة (UTC)','Période (UTC)'),d(H[0].t)+' → '+d(H[n-1].t)],[L('عدد القراءات','Mesures'),n],[L('TDS الخزان: المتوسط','TDS réservoir : moyenne'),Math.round(av(t))+' ppm'],[L('TDS: أدنى / أقصى','TDS : min / max'),Math.round(Math.min.apply(0,t))+' / '+Math.round(Math.max.apply(0,t))+' ppm'],['pH '+L('المتوسط','moyen'),ph.length?av(ph).toFixed(2):'—'],[L('المضخة تشتغل','Pompe en marche'),Math.round(pn/n*100)+'% '+L('من القراءات','des mesures')]].map(function(r){return '<div class="row2"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join('')+
+  '<p class="note">'+L('محسّس TDS واحد في الخزان: لا قياس «قبل/بعد» ولا نسبة رفض بعد.','Une seule sonde TDS (réservoir) : pas encore de mesure avant/après ni de taux de rejet.')+'</p><div class="bar"><button class="btn sm" id="cpr">'+L('نسخ التاريخ الحقيقي (CSV)','Copier l’historique réel (CSV)')+'</button><span class="msg" id="cmr"></span></div>'}
+var RESN=-1;
 V.results.after=function(){
-  function draw(){var s=ST.filter(function(x){return x.id===HS})[0],h=histSeries(s);
+  function draw(){var s=ST.filter(function(x){return x.id===HS})[0],ht=$('#hc').previousElementSibling;RESN=LIVE.hist.length;
+    if(s.live){var r=realHist24();if(ht)ht.textContent=L('آخر 24 ساعة (بيانات حقيقية)','Dernières 24 h (données réelles)');$('#hc').innerHTML=chart([{n:'TDS '+L('الخزان (حقيقي)','réservoir (réel)'),c:'var(--treated)',v:r.v}],s.thr,'24h',[L('قبل 24 سا','Il y a 24 h'),L('الآن','Maintenant')],r.lb)+'<p class="note">'+L('متوسط كل ساعة من Firebase. الساعات الفارغة = ما كاش قراءة.','Moyenne horaire depuis Firebase. Heures vides = pas de mesure.')+'</p>';$('#rep').innerHTML=realReport();var b=$('#cpr');if(b)b.onclick=function(){log('copy_csv','real');copyTxt(realCSV(),$('#cmr'))};return}
+    if(ht)ht.textContent=L('آخر 30 يوم (بيانات تجريبية)','30 derniers jours (données de démonstration)');var h=histSeries(s);
     $('#hc').innerHTML=chart([{n:L('قبل','Avant'),c:'var(--raw)',v:h.raw},{n:L('بعد','Après'),c:'var(--treated)',v:h.out}],s.thr,'30j',[ds(addDays(TODAY,-29)).slice(5),ds(TODAY).slice(5)],h.raw.map(function(_,i){return ds(addDays(TODAY,-29+i)).slice(5)}));
     var ai=Math.round(h.raw.reduce(function(a,b){return a+b})/30),ao=Math.round(h.out.reduce(function(a,b){return a+b})/30);
     $('#rep').innerHTML='<h2>'+L('تقرير شهري للفلاح (معاينة)','Rapport mensuel agriculteur (aperçu)')+'</h2>'+[[L('الفلاح','Ferme'),s.farm],[L('الفترة','Période'),ds(addDays(TODAY,-29))+' → '+ds(TODAY)],[L('متوسط TDS قبل','TDS moyen avant'),ai+' ppm'],[L('متوسط TDS بعد','TDS moyen après'),ao+' ppm'],[L('نسبة الرفض (تقديرية)','Taux de rejet (indicatif)'),pct(core.rejection(ai,ao))],[L('تدخلات الصيانة','Interventions'),LOGS.filter(function(l){return l.st===s.id}).length]].map(function(r){return '<div class="row2"><span>'+r[0]+'</span><span>'+r[1]+'</span></div>'}).join('')+'<p class="note">'+L('بيانات تجريبية.','Données de démonstration.')+'</p>'}
   $('#hs').onchange=function(){HS=this.value;draw()};draw();V.results.live();$('#cp').onclick=function(){log('copy_csv');copyTxt($('#csv').value,$('#cm'))}};
-V.results.live=function(){var c=$('#cmpb');if(c)c.innerHTML=compareBars()};
+V.results.live=function(){var c=$('#cmpb');if(c)c.innerHTML=compareBars();var s=ST.filter(function(x){return x.id===HS})[0];if(s&&s.live&&$('#hc')&&RESN!==LIVE.hist.length)render(true)};
 
 V.users=function(){
   return head(L('المستخدمون','Utilisateurs'),L('الأدوار والصلاحيات','Rôles et permissions'))+
@@ -711,7 +782,7 @@ V.tests.after=function(){$('#rt').onclick=function(){render(true)}};
 V.about=function(){
   return '<div class="hero"><h2>'+L('NEMA: تسيير ذكي لملوحة مياه السقي','NEMA : gestion intelligente de la salinité de l’eau d’irrigation')+'</h2><p>'+L('معالجة جزئية بالتناضح العكسي مع خلط حسب هدف الملوحة الذي تتحمله نخلتك، وقراءات pH وTDS على هاتفك.','Traitement partiel par osmose inverse avec mélange selon l’objectif de salinité tolérable par le palmier, avec mesures pH/TDS sur votre téléphone.')+'</p></div>'+
   '<div class="grid g2"><div class="card"><h2>'+L('كيف تعمل','Comment ça marche')+'</h2><ol class="steps"><li>'+L('نقيس ملوحة البئر (TDS وpH).','On mesure la salinité du puits (TDS et pH).')+'</li><li>'+L('المحطة تنقي جزءا من الماء وتخلطه مع الماء الخام لبلوغ الهدف.','La station traite une partie de l’eau et la mélange à l’eau brute pour atteindre la cible.')+'</li><li>'+L('تشاهد النتيجة في التطبيق وتتلقى تنبيها عند الحاجة.','Vous suivez le résultat dans l’app et recevez une alerte si besoin.')+'</li></ol></div>'+
-  '<div class="card"><h2>'+L('حالة المشروع','État du projet')+'</h2><div class="row2"><span>'+L('المنتج','Produit')+'</span><span class="pill warn">'+L('نموذج قيد التجريب','Prototype en essai')+'</span></div><div class="row2"><span>'+L('تأكد ميداني','Validation terrain')+'</span><span class="pill bad">'+L('لم يتم بعد','Pas encore')+'</span></div><div class="row2"><span>'+L('هذه المنصة','Cette plateforme')+'</span><span class="pill mute">'+L('محاكاة ببيانات تجريبية','Simulation, données de démo')+'</span></div><p class="note">'+L('كل ما تراه هنا محاكاة لتجربة الواجهة والمنطق، وليس قياسات من ضيعة حقيقية.','Tout ce que vous voyez est une simulation pour tester l’interface et la logique, pas des mesures d’une vraie ferme.')+'</p></div></div>'};
+  '<div class="card"><h2>'+L('حالة المشروع','État du projet')+'</h2><div class="row2"><span>'+L('المنتج','Produit')+'</span><span class="pill warn">'+L('نموذج قيد التجريب','Prototype en essai')+'</span></div><div class="row2"><span>'+L('تأكد ميداني','Validation terrain')+'</span><span class="pill bad">'+L('لم يتم بعد','Pas encore')+'</span></div><div class="row2"><span>'+L('هذه المنصة','Cette plateforme')+'</span><span class="pill '+(LIVE.ok?'ok':'mute')+'">'+(LIVE.ok?L('NM-001 حقيقية، الباقي محاكاة','NM-001 réelle, le reste en démo'):L('محاكاة ببيانات تجريبية','Simulation, données de démo'))+'</span></div><div class="row2"><span>'+L('المقاس فعلا','Mesuré réellement')+'</span><span>TDS ('+L('الخزان','réservoir')+'), pH, '+L('الحرارة، المستوى، المضخة','température, niveau, pompe')+'</span></div><div class="row2"><span>'+L('غير مقاس بعد','Pas encore mesuré')+'</span><span>'+L('TDS قبل/بعد، الرفض، الخلط، m³','TDS avant/après, rejet, mélange, m³')+'</span></div><p class="note">'+L('كل ما تراه هنا محاكاة لتجربة الواجهة والمنطق، وليس قياسات من ضيعة حقيقية.','Tout ce que vous voyez est une simulation pour tester l’interface et la logique, pas des mesures d’une vraie ferme.')+'</p></div></div>'};
 
 
 /* ---------- overlays: toast, modal, popover, palette ---------- */
@@ -767,7 +838,7 @@ function navKey(){var cur=(location.hash||'#home').slice(1);return/^s-nm\d+$/.te
 var LOGO='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4s11 12 11 20a11 11 0 0 1-22 0C9 16 20 4 20 4z" fill="#58c4cc"/><path d="M14 26c4-1 8-5 10-10" stroke="#0a3a40" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
 function mount(){
   document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
-  $('#demo').textContent=L('نسخة تجريبية: محاكاة ببيانات اختبار، لا قياسات حقيقية ولا ربط بالأجهزة.','Version de démonstration : simulation avec données de test, aucune mesure réelle ni appareil connecté.');
+  $('#demo').textContent=LIVE.ok?L('NM-001 = قراءات حقيقية من Firebase (قراءة فقط). باقي المحطات محاكاة.','NM-001 = mesures réelles Firebase (lecture seule). Les autres stations sont simulées.'):L('نسخة تجريبية: محاكاة ببيانات اختبار، لا قياسات حقيقية ولا ربط بالأجهزة.','Version de démonstration : simulation avec données de test, aucune mesure réelle ni appareil connecté.');
   if(H3){H3.dispose();H3=null}NAVC=TABC='';
   if(!ROLE){loginView();return}
   var i=LANG==='ar'?0:1;
