@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>منصة NEMA</title>
+<link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="logo.png">
 <meta name="theme-color" content="#2e9b48">
 <meta name="description" content="NEMA: platform for managing irrigation-water salinity (demo)">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -838,7 +839,7 @@ function visPages(){return PAGES.filter(function(p){return p[2].split(',').index
 function openCount(){return visAL().filter(function(a){return a.open}).length}
 function secs2(k){return{op:L('العمليات','Opérations'),pf:L('الشبكة والأثر','Réseau & impact'),sv:L('الخدمة','Service'),ad:L('الإدارة','Administration'),te:L('التجربة','Test')}[k]}
 function navKey(){var cur=(location.hash||'#home').slice(1);return/^s-nm\d+$/.test(cur)?'stations':cur}
-var LOGO='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4s11 12 11 20a11 11 0 0 1-22 0C9 16 20 4 20 4z" fill="#7bc043"/><path d="M14 26c4-1 8-5 10-10" stroke="#1b4d2a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+var LOGO='<img src="logo.png" alt="" width="40" height="40" style="width:40px;height:40px;border-radius:10px;background:#fff;object-fit:cover;flex:none">';
 function mount(){
   document.documentElement.lang=LANG;document.documentElement.dir=LANG==='ar'?'rtl':'ltr';
   $('#demo').textContent=LIVE.ok?L('NM-001 = قراءات حقيقية من Firebase (قراءة فقط). باقي المحطات محاكاة.','NM-001 = mesures réelles Firebase (lecture seule). Les autres stations sont simulées.'):L('نسخة تجريبية: محاكاة ببيانات اختبار، لا قياسات حقيقية ولا ربط بالأجهزة.','Version de démonstration : simulation avec données de test, aucune mesure réelle ni appareil connecté.');
