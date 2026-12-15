@@ -218,6 +218,9 @@ a.brand{color:#d6ecd9}a.brand small{color:#b3d8b8}
 .login .h3hint{color:#d6ecd9}
 @media(min-width:768px) and (max-width:1023px){.search{width:170px}.search kbd{display:none}}
 
+.ldot{display:inline-block;width:11px;height:11px;border-radius:50%;margin-inline-end:6px;vertical-align:middle}
+.pill.info{background:#e3eefa;color:#2a63a3}
+@media print{.rail,.top,.tabbar,#demo,.bar .btn{display:none!important}.app{display:block}}
 </style>
 </head>
 <body>
@@ -506,7 +509,7 @@ function tagH(s){return s.live?'<span class="pill ok">'+L('حقيقي','Réel')+
 function kpiIc(ic,cls,lab,val,unit){return '<div class="card kpi ic"><div class="ki '+cls+'"><svg viewBox="0 0 24 24"><path d="'+IC[ic]+'"/></svg></div><div><small>'+lab+'</small><b>'+val+(unit?'<i>'+unit+'</i>':'')+'</b></div></div>'}
 function heroHTML(login){
   return '<section class="hero2" aria-label="NEMA"><div style="align-self:center"><span class="eyebrow"><span class="dot on"></span>'+(LIVE.url?L('NM-001 حقيقية + محطات محاكاة','NM-001 réelle + stations de démo'):L('محاكاة حية ببيانات تجريبية','Simulation en direct, données de démo'))+'</span><h1>'+L('تسيير ذكي لـ<em>ملوحة</em> مياه السقي','Gestion intelligente de la <em>salinité</em> de l’eau d’irrigation')+'</h1><p>'+L('معالجة جزئية بالتناضح العكسي مع خلط حسب هدف الملوحة الذي تتحمله نخلتك، وقراءات pH وTDS على هاتفك.','Traitement partiel par osmose inverse avec mélange selon la salinité tolérable par le palmier, et mesures pH/TDS sur votre téléphone.')+'</p>'+
-  (login?'':'<div class="bar"><button class="btn lg" data-go="sim">'+L('جربي حاسبة الخلط','Essayer le simulateur')+'</button><button class="btn ghost lg" data-go="uat">'+L('ابدئي جلسة التجربة','Lancer la session de test')+'</button></div><div class="hstats"><div class="hstat"><small>'+L('محطات متصلة','Stations en ligne')+'</small><b id="hs-on">—</b></div><div class="hstat"><small>'+L('متوسط TDS الخارج','TDS sortie moyen')+'</small><b id="hs-out">—</b></div></div>')+'</div>'+
+  (login?'':'<div class="bar"><button class="btn lg" data-go="map">'+L('خريطة المحطات','Carte du réseau')+'</button><button class="btn ghost lg" data-go="impact">'+L('الأثر والإحصائيات','Impact & statistiques')+'</button></div><div class="hstats"><div class="hstat"><small>'+L('محطات متصلة','Stations en ligne')+'</small><b id="hs-on">—</b></div><div class="hstat"><small>'+L('متوسط TDS الخارج','TDS sortie moyen')+'</small><b id="hs-out">—</b></div></div>')+'</div>'+
   '<div class="h3stage"><div class="h3hint">'+L('اسحبي للتدوير','Glissez pour tourner')+'</div><div class="h3box" id="h3" role="img" aria-label="'+L('نموذج ثلاثي الأبعاد لوحدة NEMA','Modèle 3D de l’unité NEMA')+'"></div><div class="h3chips" id="h3c"></div></div></section>'}
 V.home=function(){return heroHTML(false)+'<div class="grid g4" id="hm-kpi"></div><div class="scards" id="hm-cards"></div><div class="grid g2"><div class="card" id="hm-al"></div><div class="card" id="hm-mt"></div></div>'};
 function realBox(lv){var o=lv.online,ag=liveAge();
@@ -806,7 +809,7 @@ function cmdList(){var i=LANG==='ar'?0:1,c=[];
   c.push({t:PAUSED?L('استئناف المحاكاة','Reprendre la simulation'):L('إيقاف المحاكاة مؤقتا','Mettre la simulation en pause'),h:L('إجراء','Action'),run:togglePause});
   c.push({t:L('تبديل المظهر (فاتح/داكن/تلقائي)','Changer le thème (clair/sombre/auto)'),h:L('إجراء','Action'),run:cycleTheme});
   c.push({t:LANG==='ar'?'Passer en français':'التحويل إلى العربية',h:L('إجراء','Action'),run:function(){setLang(LANG==='ar'?'fr':'ar')}});
-  ['admin','tech','farmer'].forEach(function(r){if(r!==ROLE)c.push({t:L('الدور: ','Rôle : ')+RN[r][i],h:L('إجراء','Action'),run:function(){switchRole(r)}})});
+  ['admin','tech','farmer','partner'].forEach(function(r){if(r!==ROLE)c.push({t:L('الدور: ','Rôle : ')+RN[r][i],h:L('إجراء','Action'),run:function(){switchRole(r)}})});
   if(can('users'))c.push({t:L('محطة جديدة','Nouvelle station'),h:L('إجراء','Action'),run:function(){location.hash='stations';setTimeout(addStationModal,320)}});
   return c}
 function openPalette(){if(!ROLE||PAL)return;closeModal(true);closePop();LASTFOCUS=document.activeElement;log('palette');var o=document.createElement('div');o.className='ov top';
@@ -833,7 +836,7 @@ function switchRole(r){if(r===ROLE)return;ROLE=r;log('role_switch',r);NAVC=TABC=
 var NAVC='',TABC='',SKEL=0,RT=0,PTR={x:0,y:0,on:false};
 function visPages(){return PAGES.filter(function(p){return p[2].split(',').indexOf(ROLE)>-1})}
 function openCount(){return visAL().filter(function(a){return a.open}).length}
-function secs2(k){return{op:L('العمليات','Opérations'),ad:L('الإدارة','Administration'),te:L('التجربة','Test')}[k]}
+function secs2(k){return{op:L('العمليات','Opérations'),pf:L('الشبكة والأثر','Réseau & impact'),sv:L('الخدمة','Service'),ad:L('الإدارة','Administration'),te:L('التجربة','Test')}[k]}
 function navKey(){var cur=(location.hash||'#home').slice(1);return/^s-nm\d+$/.test(cur)?'stations':cur}
 var LOGO='<svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 4s11 12 11 20a11 11 0 0 1-22 0C9 16 20 4 20 4z" fill="#7bc043"/><path d="M14 26c4-1 8-5 10-10" stroke="#1b4d2a" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
 function mount(){
@@ -842,7 +845,7 @@ function mount(){
   if(H3){H3.dispose();H3=null}NAVC=TABC='';
   if(!ROLE){loginView();return}
   var i=LANG==='ar'?0:1;
-  $('#root').innerHTML='<div class="app"><aside class="rail" aria-label="'+L('القائمة','Menu')+'"><a class="brand" href="#home" style="text-decoration:none">'+LOGO+'<div><b>NEMA</b><small>'+L('منصة التسيير والإثبات','Plateforme de suivi')+'</small></div></a><nav id="nav" aria-label="'+L('التنقل الرئيسي','Navigation principale')+'"></nav><div class="railfoot"><span>NEMA · v3 · </span>demo</div></aside>'+
+  $('#root').innerHTML='<div class="app"><aside class="rail" aria-label="'+L('القائمة','Menu')+'"><a class="brand" href="#home" style="text-decoration:none">'+LOGO+'<div><b>NEMA</b><small>'+L('منصة التسيير والإثبات','Plateforme de suivi')+'</small></div></a><nav id="nav" aria-label="'+L('التنقل الرئيسي','Navigation principale')+'"></nav><div class="railfoot"><span>NEMA · v4 · </span>demo</div></aside>'+
    '<div class="col"><header class="top"><a class="mark" href="#home" aria-label="NEMA">'+LOGO+'<span>NEMA</span></a><div class="crumb" id="crumb"></div><span style="flex:1"></span>'+
    '<button class="search" id="b-pal" type="button"><span aria-hidden="true">'+svgI('search')+'</span><span class="st">'+L('بحث أو أمر…','Rechercher ou agir…')+'</span><kbd>Ctrl K</kbd></button>'+
    '<button class="ib xsonly" id="b-pal2" type="button" aria-label="'+L('بحث','Rechercher')+'">'+svgI('search')+'</button>'+
@@ -860,20 +863,21 @@ function outside(e){if(POP&&!POP.contains(e.target)&&!(POP._a&&POP._a.contains(e
 function bellHTML(){var A=visAL().filter(function(a){return a.open}).slice(0,6),i=LANG==='ar'?0:1;
   return '<h3>'+L('التنبيهات المفتوحة','Alertes ouvertes')+'</h3>'+(A.map(function(a){return '<a class="pi" href="#s-'+a.st.toLowerCase().replace('-','')+'" style="text-decoration:none;color:inherit"><span>'+a.st+' · '+(i?a.fr:a.ar)+'</span><span class="pill '+a.sev+'">'+L('مفتوح','Ouverte')+'</span></a>'}).join('')||'<p class="note" style="padding:6px 10px">'+L('لا توجد تنبيهات مفتوحة.','Aucune alerte ouverte.')+'</p>')+'<a class="pi" href="#alerts" style="text-decoration:none;color:var(--brand)"><span>'+L('كل التنبيهات','Toutes les alertes')+'</span></a>'}
 function avHTML(){var i=LANG==='ar'?0:1;
-  return '<h3>'+L('الدور الحالي','Rôle actuel')+'</h3>'+['admin','tech','farmer'].map(function(r){return '<div class="pi" data-r="'+r+'" role="button" tabindex="0"><span>'+RN[r][i]+'</span><span>'+(r===ROLE?'✓':'')+'</span></div>'}).join('')+
+  return '<h3>'+L('الدور الحالي','Rôle actuel')+'</h3>'+['admin','tech','farmer','partner'].map(function(r){return '<div class="pi" data-r="'+r+'" role="button" tabindex="0"><span>'+RN[r][i]+'</span><span>'+(r===ROLE?'✓':'')+'</span></div>'}).join('')+
    '<h3>'+L('سريع','Rapide')+'</h3><div class="pi" data-act="theme" role="button" tabindex="0"><span>'+L('تبديل المظهر','Changer le thème')+'</span><small>'+{auto:L('تلقائي','Auto'),light:L('فاتح','Clair'),dark:L('داكن','Sombre')}[THEME]+'</small></div>'+
    '<div class="pi" data-act="lang" role="button" tabindex="0"><span>'+L('اللغة','Langue')+'</span><small>'+(LANG==='ar'?'FR':'ع')+'</small></div><div class="pi" data-act="pause" role="button" tabindex="0"><span>'+L('المحاكاة','Simulation')+'</span><small>'+(PAUSED?L('متوقفة','En pause'):L('تعمل','Active'))+'</small></div>'+
    '<a class="pi" href="#settings" style="text-decoration:none;color:inherit"><span>'+L('الإعدادات','Paramètres')+'</span></a>'}
+function tabMain(){var v=visPages().map(function(p){return p[0]});return['home','map','alerts','stations','tickets','quality'].filter(function(k){return v.indexOf(k)>-1}).slice(0,4)}
 function updateNav(){
   var n=$('#nav');if(!n)return;var key=navKey(),open=openCount(),lastSec='',i=LANG==='ar'?0:1;
   var h=visPages().map(function(p){var sec='';if(p[3]!==lastSec){lastSec=p[3];sec='<div class="sec">'+secs2(p[3])+'</div>'}var t=p[1][i],on=p[0]===key;
     return sec+'<a href="#'+p[0]+'" data-tip="'+t+'" class="'+(on?'on':'')+'"'+(on?' aria-current="page"':'')+'>'+svgI(p[0])+'<span class="lbl">'+t+'</span>'+(p[0]==='alerts'?'<span class="n">'+(open||'')+'</span>':'')+'</a>'}).join('');
   if(h!==NAVC){n.innerHTML=h;NAVC=h}
-  var tb=$('#tabbar');if(tb){var main=['home','stations','alerts','sim'],th=main.map(function(k){var p=PAGES.filter(function(x){return x[0]===k})[0],on=k===key;return '<a href="#'+k+'" class="'+(on?'on':'')+'"'+(on?' aria-current="page"':'')+'>'+svgI(k)+'<span>'+p[1][i]+'</span>'+(k==='alerts'?'<span class="n">'+(open||'')+'</span>':'')+'</a>'}).join('')+
+  var tb=$('#tabbar');if(tb){var main=tabMain(),th=main.map(function(k){var p=PAGES.filter(function(x){return x[0]===k})[0],on=k===key;return '<a href="#'+k+'" class="'+(on?'on':'')+'"'+(on?' aria-current="page"':'')+'>'+svgI(k)+'<span>'+p[1][i]+'</span>'+(k==='alerts'?'<span class="n">'+(open||'')+'</span>':'')+'</a>'}).join('')+
       '<button type="button" id="tb-more" class="'+(main.indexOf(key)<0?'on':'')+'" aria-haspopup="dialog">'+svgI('more')+'<span>'+L('المزيد','Plus')+'</span></button>';
     if(th!==TABC){tb.innerHTML=th;TABC=th;$('#tb-more').onclick=moreSheet}}
   updateChrome()}
-function moreSheet(){var i=LANG==='ar'?0:1,main=['home','stations','alerts','sim'];openModal(L('كل الصفحات','Toutes les pages'),'<div class="sheetlist">'+visPages().filter(function(p){return main.indexOf(p[0])<0}).map(function(p){return '<a href="#'+p[0]+'">'+svgI(p[0],'')+'<span>'+p[1][i]+'</span></a>'}).join('')+'</div>',function(o){o.querySelectorAll('.sheetlist svg').forEach(function(s){s.style.cssText='width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none'})},'sheet')}
+function moreSheet(){var i=LANG==='ar'?0:1,main=tabMain();openModal(L('كل الصفحات','Toutes les pages'),'<div class="sheetlist">'+visPages().filter(function(p){return main.indexOf(p[0])<0}).map(function(p){return '<a href="#'+p[0]+'">'+svgI(p[0],'')+'<span>'+p[1][i]+'</span></a>'}).join('')+'</div>',function(o){o.querySelectorAll('.sheetlist svg').forEach(function(s){s.style.cssText='width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none'})},'sheet')}
 function updateChrome(){
   var c=$('#simchip');if(c){var h='<span class="dot'+(PAUSED?'':' on')+'"></span>'+(PAUSED?L('متوقفة','En pause'):L('محاكاة','Simulation')+' '+CFG.speed+'×');if(c.dataset.h!==h){c.innerHTML=h;c.dataset.h=h;c.setAttribute('aria-label',(PAUSED?L('استئناف المحاكاة','Reprendre la simulation'):L('إيقاف المحاكاة مؤقتا','Mettre en pause la simulation')));c.setAttribute('aria-pressed',PAUSED?'true':'false')}}
   var t=$('#b-theme');if(t){var k=THEME==='dark'?'moon':THEME==='light'?'sun':'sun';if(t.dataset.k!==THEME){t.innerHTML=svgI(k)+(THEME==='auto'?'<span class="bd" style="background:var(--brand);font-size:9px;border-color:var(--bg)">A</span>':'');t.dataset.k=THEME;t.setAttribute('aria-label',L('المظهر','Thème'))}}
@@ -899,13 +903,281 @@ function loginView(){
   var i=LANG==='ar'?0:1;
   $('#root').innerHTML='<div class="login"><div class="card lcard"><div class="bar" style="justify-content:space-between"><span class="seg" id="lg"><button data-l="ar" class="'+(LANG==='ar'?'on':'')+'">العربية</button><button data-l="fr" class="'+(LANG==='fr'?'on':'')+'">Français</button></span><button class="ib" id="lg-theme" type="button" aria-label="'+L('المظهر','Thème')+'">'+svgI(THEME==='dark'?'moon':'sun')+'</button></div>'+
   '<div class="brand" style="padding:0">'+LOGO+'<div style="display:block"><b style="color:var(--brand)">NEMA</b></div></div><h1>'+L('مرحبا في منصة NEMA','Bienvenue sur la plateforme NEMA')+'</h1><p class="note" style="margin:0">'+L('اختاري دورا لتجربة المنصة. لا كلمة سر في هذه النسخة.','Choisissez un rôle pour tester. Pas de mot de passe dans cette maquette.')+'</p>'+
-  [['farmer',['فلاح','Agriculteur'],['أرى قراءات محطتي وتنبيهاتها','Je vois les mesures et alertes de ma station']],['tech',['تقني','Technicien'],['أتحكم في المضخة والعتبة والصيانة','Je pilote pompe, seuil et maintenance']],['admin',['مسؤول','Administrateur'],['أرى كل شيء وأسير المستخدمين','Je vois tout et gère les utilisateurs']]].map(function(r){return '<button class="rolebtn" data-r="'+r[0]+'" type="button"><b>'+r[1][i]+'</b><span>'+r[2][i]+'</span></button>'}).join('')+'<p class="note" style="margin:0">'+L('اضغطي Ctrl+K بعد الدخول لفتح لوحة الأوامر.','Après connexion, Ctrl+K ouvre la palette de commandes.')+'</p></div>'+
+  [['farmer',['فلاح','Agriculteur'],['أرى قراءات محطتي وتنبيهاتها','Je vois les mesures et alertes de ma station']],['tech',['تقني','Technicien'],['أتحكم في المضخة والعتبة والصيانة','Je pilote pompe, seuil et maintenance']],['admin',['مسؤول','Administrateur'],['أرى كل شيء وأسير المستخدمين','Je vois tout et gère les utilisateurs']],['partner',['شريك (GIZ)','Partenaire (GIZ)'],['أشوف الأثر والإحصائيات (قراءة فقط)','Je consulte l’impact et les statistiques (lecture seule)']]].map(function(r){return '<button class="rolebtn" data-r="'+r[0]+'" type="button"><b>'+r[1][i]+'</b><span>'+r[2][i]+'</span></button>'}).join('')+'<p class="note" style="margin:0">'+L('اضغطي Ctrl+K بعد الدخول لفتح لوحة الأوامر.','Après connexion, Ctrl+K ouvre la palette de commandes.')+'</p></div>'+
   '<div class="h3stage"><div class="h3hint">'+L('اسحبي للتدوير','Glissez pour tourner')+'</div><div class="h3box" id="h3" role="img" aria-label="'+L('نموذج ثلاثي الأبعاد لوحدة NEMA','Modèle 3D de l’unité NEMA')+'"></div><div class="h3chips" id="h3c"></div></div></div>';
   $('#lg').onclick=function(e){var l=e.target.dataset.l;if(l&&l!==LANG){LANG=l;store('nema_lang',l);mount()}};
   $('#lg-theme').onclick=function(){cycleTheme();this.innerHTML=svgI(THEME==='dark'?'moon':'sun')};
   document.querySelectorAll('.rolebtn').forEach(function(b){b.onclick=function(){ROLE=b.dataset.r;log('role_switch',ROLE);if(!location.hash)location.hash='home';mount()}});
   mount3D($('#h3'),$('#h3c'))}
 
+/* =====================================================================
+   NEMA v4 — modules « plateforme » (ce que l'application mobile ne fait pas)
+   Réseau : carte, impact, agriculteurs, qualité, membranes, énergie
+   Service : interventions, stock, cultures & météo, notifications, données ouvertes, demandes
+   Données : NM-001 réelle quand Firebase est connecté ; le reste est de la DÉMO (indiqué à l'écran).
+   ===================================================================== */
+(function(){
+var LS=function(k,v){return store('nema4_'+k,v)};
+function i(){return LANG==='ar'?0:1}
+function T(a){return a[i()]}
+function demoTag(){return ' <span class="pill mute">'+L('تجريبي','Démo')+'</span>'}
+function fmt(n,d){if(n==null||!isFinite(n))return'—';var s=Number(n).toFixed(d||0);return s.replace(/\B(?=(\d{3})+(?!\d))/g,' ')}
+
+/* ---------- données de référence ---------- */
+var GEO={'NM-001':{lat:34.850,lng:5.728,solar:false,kw:.75,crop:'palm',ha:1.5},
+ 'NM-002':{lat:34.746,lng:5.898,solar:false,kw:.75,crop:'tomato',ha:.8},
+ 'NM-003':{lat:34.721,lng:5.378,solar:true,kw:.75,crop:'palm',ha:2},
+ 'NM-004':{lat:34.431,lng:5.067,solar:true,kw:1.1,crop:'barley',ha:3}};
+function geo(s){return GEO[s.id]||{lat:34.85+((s.id.charCodeAt(5)||0)%7-3)*.06,lng:5.6+((s.id.charCodeAt(4)||0)%5)*.08,solar:false,kw:.75,crop:'palm',ha:1}}
+/* forages relevés (démo) pour la carte de salinité */
+var WELLS=[['Biskra',34.85,5.73,4300],['Sidi Okba',34.75,5.90,4800],['Tolga',34.72,5.38,3900],['Ouled Djellal',34.43,5.07,4500],['El Outaya',35.03,5.60,3100],['Lioua',34.63,5.40,5200],['Foughala',34.66,5.33,4100],['Zeribet El Oued',34.68,6.50,2600],['Chetma',34.85,5.80,3600],['M\'Chouneche',34.95,6.00,1900],['Lichana',34.73,5.43,4700],['Sidi Khaled',34.39,4.99,5600]];
+/* cultures : Kc (FAO-56, mi-saison) et seuil de salinité ECe en dS/m (FAO-29, Ayers & Westcot) */
+var CROPS={palm:[['نخيل','Palmier dattier'],.95,4.0],tomato:[['طماطم','Tomate'],1.15,2.5],pepper:[['فلفل','Poivron'],1.05,1.5],onion:[['بصل','Oignon'],1.05,1.2],
+ potato:[['بطاطا','Pomme de terre'],1.15,1.7],wheat:[['قمح','Blé'],1.15,6.0],barley:[['شعير','Orge'],1.15,8.0],alfalfa:[['فصة','Luzerne'],.95,2.0],olive:[['زيتون','Olivier'],.70,2.7]};
+var FARMERS_DEMO=[
+ {n:'Ahmed B.',c:'Biskra',st:'NM-001',crop:'palm',ha:1.5,tel:'06•• •• •• 12',since:'2026-11'},
+ {n:'Fatima Z.',c:'Sidi Okba',st:'NM-002',crop:'tomato',ha:.8,tel:'07•• •• •• 48',since:'2026-11'},
+ {n:'Mohamed K.',c:'Tolga',st:'NM-003',crop:'palm',ha:2,tel:'05•• •• •• 03',since:'2026-12'},
+ {n:'Salima H.',c:'Ouled Djellal',st:'NM-004',crop:'barley',ha:3,tel:'06•• •• •• 77',since:'2026-12'},
+ {n:'Yacine M.',c:'Foughala',st:'',crop:'palm',ha:1.2,tel:'07•• •• •• 90',since:'2026-12'},
+ {n:'Nadia R.',c:'Lioua',st:'',crop:'pepper',ha:.5,tel:'05•• •• •• 31',since:'2026-12'}];
+var STOCK0=[{k:'sed',n:['فلتر الرواسب 5µm','Filtre sédiments 5 µm'],q:9,min:6,u:['قطعة','pcs'],p:900},
+ {k:'cto',n:['فلتر كربون CTO','Filtre charbon CTO'],q:4,min:4,u:['قطعة','pcs'],p:1600},
+ {k:'mem',n:['غشاء BW 4040','Membrane BW 4040'],q:1,min:2,u:['قطعة','pcs'],p:68000},
+ {k:'ph',n:['حساس pH','Sonde pH'],q:2,min:2,u:['قطعة','pcs'],p:4500},
+ {k:'tds',n:['حساس TDS','Sonde TDS'],q:1,min:2,u:['قطعة','pcs'],p:2800},
+ {k:'buf',n:['محاليل المعايرة pH','Solutions tampon pH'],q:3,min:2,u:['علبة','kit'],p:1200},
+ {k:'esp',n:['بطاقة ESP32-S3','Carte ESP32-S3'],q:1,min:1,u:['قطعة','pcs'],p:3500},
+ {k:'rel',n:['Relais 5V','Relais 5V'],q:5,min:3,u:['قطعة','pcs'],p:350}];
+var TICKETS0=[{id:1,st:'NM-002',t:['ضغط منخفض في المضخة','Pression pompe faible'],who:'Technicien',pri:'high',state:'open',d:'2026-12-14',note:''},
+ {id:2,st:'NM-001',t:['معايرة حساس TDS','Étalonnage sonde TDS'],who:'Technicien',pri:'mid',state:'doing',d:'2026-12-13',note:''},
+ {id:3,st:'NM-003',t:['تنظيف البانو الشمسي','Nettoyage panneaux solaires'],who:'Technicien',pri:'low',state:'done',d:'2026-12-10',note:'OK'}];
+function stock(){var s=LS('stock');return Array.isArray(s)?s:JSON.parse(JSON.stringify(STOCK0))}
+function tickets(){var s=LS('tickets');return Array.isArray(s)?s:JSON.parse(JSON.stringify(TICKETS0))}
+function requests(){var s=LS('req');return Array.isArray(s)?s:[]}
+var TARIF=(function(){var t=LS('tarif');return t>0&&t<100?t:4.2})(); /* DA par kWh (modifiable) */
+var M3DAY=4.8,HOURSDAY=7.5,GRID_CO2=.55;
+
+/* ---------- calculs (purs, testables) ---------- */
+var core4={
+  ageDays:function(s){return Math.max(1,Math.round((TODAY-new Date(s.inst))/864e5))},
+  water:function(s){return core4.ageDays(s)*M3DAY*(s.online?1:.85)},
+  hours:function(s){return core4.ageDays(s)*HOURSDAY},
+  kwh:function(s){return core4.hours(s)*geo(s).kw},
+  costM3:function(kw,tarif){return kw*HOURSDAY*tarif/M3DAY},
+  /* santé membrane : rejet actuel / rejet neuf ; remplacement conseillé sous 85 % de rejet */
+  memRate:function(s){return {'NM-001':.00035,'NM-002':.0011,'NM-003':.0006,'NM-004':.0002}[s.id]||.0005},
+  memRej:function(s,dayOffset){return Math.max(.5,.97-core4.memRate(s)*(core4.ageDays(s)+(dayOffset||0))-(s.foul||0))},
+  memDaysLeft:function(s){var r=core4.memRej(s);return r<=.85?0:Math.round((r-.85)/core4.memRate(s))},
+  faoClass:function(tds){return tds<450?'none':tds<=2000?'slight':'severe'},
+  cropOk:function(tds,crop){return tds/640<=CROPS[crop][2]}, /* 1 dS/m ≈ 640 mg/L */
+  needM3:function(et0,crop,ha){return et0*CROPS[crop][1]*ha*10}
+};
+window.core4=core4;
+
+/* ---------- pages ---------- */
+var NEWP=[['map',['خريطة المحطات','Carte du réseau'],'admin,tech,partner','pf'],['impact',['الأثر والإحصائيات','Impact & statistiques'],'admin,tech,partner','pf'],
+ ['farmers',['الفلاحون','Agriculteurs'],'admin,tech','pf'],['quality',['شهادة جودة الماء','Qualité de l’eau'],'admin,tech,farmer,partner','pf'],
+ ['membrane',['صحة الأغشية','Santé des membranes'],'admin,tech,partner','pf'],['energy',['الطاقة والتكلفة','Énergie & coûts'],'admin,tech,farmer,partner','pf'],
+ ['tickets',['التدخلات','Interventions'],'admin,tech,farmer','sv'],['stock',['المخزون','Stock pièces'],'admin,tech','sv'],
+ ['crops',['المحاصيل والطقس','Cultures & météo'],'admin,tech,farmer','sv'],['notify',['الإشعارات SMS','Notifications SMS'],'admin','sv'],
+ ['opendata',['البيانات المفتوحة','Données ouvertes'],'admin,tech,partner','sv'],['request',['طلب محطة','Demander une station'],'admin,tech,farmer,partner','sv']];
+var at=PAGES.length;for(var k=0;k<PAGES.length;k++){if(PAGES[k][3]==='ad'){at=k;break}}
+PAGES.splice.apply(PAGES,[at,0].concat(NEWP));
+Object.assign(IC,{map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',impact:'M3 20h18M6 16l4-5 4 3 5-7',farmers:'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M17 11a3 3 0 1 0 0-6M22 21a6 6 0 0 0-4-5.6',
+ quality:'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4',membrane:'M4 8h16v8H4zM4 12h16M8 8v8M12 8v8M16 8v8',energy:'M13 2L4 14h7l-1 8 9-12h-7z',
+ tickets:'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM10 7v12',stock:'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10',crops:'M12 21V10M12 10c0-4 3-6 7-6 0 4-3 6-7 6M12 13c0-3-2-5-6-5 0 3 2 5 6 5',
+ notify:'M4 5h16v11H8l-4 4zM8 9h8M8 12h5',opendata:'M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14',request:'M12 5v14M5 12h14'});
+RN.partner=['شريك (GIZ)','Partenaire (GIZ)'];
+USERS.push({n:['شريك ممول (GIZ)','Partenaire financeur (GIZ)'],r:'partner',scope:['قراءة فقط · كل المحطات','Lecture seule · toutes les stations']});
+
+/* ---------- 1. carte ---------- */
+var LF=null,MAPO=null,MAPL={};
+function loadLeaflet(cb){if(LF){cb(LF);return}var appL=window.L;
+  var css=document.createElement('link');css.rel='stylesheet';css.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css';document.head.appendChild(css);
+  var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  s.onload=function(){try{LF=window.L.noConflict()}catch(e){LF=null}if(window.L!==appL)window.L=appL;cb(LF)};
+  s.onerror=function(){window.L=appL;cb(null)};document.head.appendChild(s)}
+function stColor(s){var st=stState(s);return st==='ok'?'#2e9b48':st==='warn'?'#e6a23c':'#d9534f'}
+function salColor(t){return t<2000?'#7bc043':t<3500?'#e6c13c':t<4800?'#e6853c':'#d9534f'}
+V.map=function(){
+  return head(L('خريطة المحطات','Carte du réseau'),L('كل المحطات في الولاية، والحالة بالألوان','Toutes les stations, état en couleur'),
+   '<div class="seg" id="mlay"><button data-l="st" class="on">'+L('المحطات','Stations')+'</button><button data-l="sal">'+L('ملوحة الآبار','Salinité des puits')+'</button></div>')+
+  '<div class="grid g4" id="mp-k"></div>'+
+  '<div class="card" style="padding:0;overflow:hidden"><div id="mapbox" style="height:min(62vh,520px);min-height:320px;background:var(--panel2,#eef4ef)"></div></div>'+
+  '<div class="card" id="mp-leg"></div><div class="card tw"><table><thead><tr><th>'+L('المحطة','Station')+'</th><th>'+L('البلدية','Commune')+'</th><th>'+L('الحالة','État')+'</th><th>TDS '+L('البئر','puits')+'</th><th>TDS '+L('الخارج','sortie')+'</th><th>'+L('الطاقة','Énergie')+'</th></tr></thead><tbody id="mp-t"></tbody></table></div>'};
+V.map.live=function(){
+  var S=visST(),on=S.filter(function(s){return s.online}).length,w=S.filter(function(s){return stState(s)==='warn'}).length;
+  var k=$('#mp-k');if(k)k.innerHTML=kpiIc('stations','',L('المحطات','Stations'),S.length)+kpiIc('home','',L('متصلة','En ligne'),on)+kpiIc('alerts','',L('فيها تنبيه','Avec alerte'),w)+kpiIc('energy','',L('بالطاقة الشمسية','Solaires'),S.filter(function(s){return geo(s).solar}).length);
+  var t=$('#mp-t');if(t)t.innerHTML=S.map(function(s){return '<tr data-go="s-'+s.id.toLowerCase().replace('-','')+'" style="cursor:pointer"><td class="mono">'+s.id+'</td><td>'+esc(s.commune)+'</td><td>'+pill(stState(s))+'</td><td class="mono">'+(s.live?'—':fmt(s.raw))+'</td><td class="mono">'+fmt(s.out)+'</td><td>'+(geo(s).solar?L('شمسية','Solaire'):L('شبكة','Réseau'))+'</td></tr>'}).join('');
+  if(MAPO&&MAPL.st)MAPL.st.eachLayer(function(m){var s=ST.filter(function(x){return x.id===m.options.sid})[0];if(s)m.setStyle({fillColor:stColor(s)})})};
+V.map.after=function(){V.map.live();var lay='st';
+  function legend(){$('#mp-leg').innerHTML=lay==='st'?'<div class="bar"><span><i class="ldot" style="background:#2e9b48"></i>'+L('تخدم','En service')+'</span><span><i class="ldot" style="background:#e6a23c"></i>'+L('تنبيه','Alerte')+'</span><span><i class="ldot" style="background:#d9534f"></i>'+L('منقطعة','Hors ligne')+'</span></div><p class="note">'+L('كليكي على محطة باش تشوفي تفاصيلها.','Cliquez une station pour l’ouvrir.')+'</p>':
+    '<div class="bar"><span><i class="ldot" style="background:#7bc043"></i>&lt; 2000</span><span><i class="ldot" style="background:#e6c13c"></i>2000–3500</span><span><i class="ldot" style="background:#e6853c"></i>3500–4800</span><span><i class="ldot" style="background:#d9534f"></i>&gt; 4800 mg/L</span></div><p class="note">'+L('ملوحة الآبار (TDS) في ولاية بسكرة. قيم تجريبية للعرض، تتعوض بالقياسات الحقيقية كي تتركب المحطات.','Salinité (TDS) des forages de la wilaya de Biskra. Valeurs de démonstration, remplacées par les mesures réelles au fil des installations.')+'</p>'}
+  legend();
+  $('#mlay').onclick=function(e){var l=e.target.dataset.l;if(!l)return;lay=l;this.querySelectorAll('button').forEach(function(b){b.classList.toggle('on',b===e.target)});legend();
+    if(MAPO){[MAPL.st,MAPL.sal].forEach(function(g){if(g)MAPO.removeLayer(g)});MAPO.addLayer(lay==='st'?MAPL.st:MAPL.sal)}else svgMap(lay)};
+  $('#view').onclick=function(e){var r=e.target.closest('[data-go]');if(r)location.hash=r.dataset.go};
+  loadLeaflet(function(LFx){var box=$('#mapbox');if(!box)return;if(!LFx){svgMap(lay);return}
+    try{if(MAPO){MAPO.remove();MAPO=null}
+      MAPO=LFx.map(box,{scrollWheelZoom:false}).setView([34.72,5.6],9);
+      LFx.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap'}).addTo(MAPO);
+      MAPL.st=LFx.layerGroup(visST().map(function(s){var g=geo(s);var m=LFx.circleMarker([g.lat,g.lng],{sid:s.id,radius:11,color:'#fff',weight:2,fillColor:stColor(s),fillOpacity:.95});
+        m.bindTooltip(s.id+' · '+s.commune,{direction:'top'});m.on('click',function(){location.hash='s-'+s.id.toLowerCase().replace('-','')});return m}));
+      MAPL.sal=LFx.layerGroup(WELLS.map(function(w){return LFx.circle([w[1],w[2]],{radius:6000,color:salColor(w[3]),weight:1,fillColor:salColor(w[3]),fillOpacity:.45}).bindTooltip(w[0]+' · '+fmt(w[3])+' mg/L')}));
+      MAPO.addLayer(MAPL.st);setTimeout(function(){MAPO&&MAPO.invalidateSize()},200)}catch(err){svgMap(lay)}})};
+function svgMap(lay){var box=$('#mapbox');if(!box)return;var W=600,H=380,x=function(lng){return(lng-4.8)/(6.7-4.8)*W},y=function(lat){return H-(lat-34.25)/(35.15-34.25)*H};
+  var pts=lay==='sal'?WELLS.map(function(w){return '<circle cx="'+x(w[2])+'" cy="'+y(w[1])+'" r="16" fill="'+salColor(w[3])+'" opacity=".6"/><text x="'+x(w[2])+'" y="'+(y(w[1])+30)+'" text-anchor="middle" font-size="11">'+w[0]+'</text>'}).join(''):
+   visST().map(function(s){var g=geo(s);return '<a href="#s-'+s.id.toLowerCase().replace('-','')+'"><circle cx="'+x(g.lng)+'" cy="'+y(g.lat)+'" r="10" fill="'+stColor(s)+'" stroke="#fff" stroke-width="2"/><text x="'+x(g.lng)+'" y="'+(y(g.lat)-15)+'" text-anchor="middle" font-size="12">'+s.id+'</text></a>'}).join('');
+  box.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:100%;fill:var(--ink,#1e2a28)"><rect width="'+W+'" height="'+H+'" fill="none"/>'+pts+'</svg><p class="note" style="padding:0 12px">'+L('الخريطة الحقيقية ما تحمّلتش (الاتصال). هذا مخطط مبسط.','Fond de carte indisponible (connexion) : schéma simplifié.')+'</p>'}
+
+/* ---------- 2. impact ---------- */
+V.impact=function(){var S=visST(),w=0,h=0,kw=0,co=0,days=0;S.forEach(function(s){w+=core4.water(s);h+=core4.hours(s);var e=core4.kwh(s);kw+=e;if(geo(s).solar)co+=e*GRID_CO2;days+=core4.ageDays(s)});
+  var fam=FARMERS_DEMO.filter(function(f){return f.st}).length,ha=S.reduce(function(a,s){return a+geo(s).ha},0);
+  var per=S.map(function(s){return [s.id,core4.water(s)]}),mx=Math.max.apply(0,per.map(function(p){return p[1]}));
+  return head(L('الأثر والإحصائيات','Impact & statistiques'),L('أرقام للمموّلين والشركاء','Chiffres pour partenaires et bailleurs')+demoTag(),'<button class="btn" id="imp-p" type="button">'+L('طباعة / PDF','Imprimer / PDF')+'</button>')+
+  '<div class="grid g4">'+kpiIc('stations','',L('ماء معالج','Eau traitée'),fmt(w),'m³')+kpiIc('farmers','',L('فلاحين مستفيدين','Agriculteurs servis'),fam)+kpiIc('crops','',L('مساحة مسقية','Surface irriguée'),fmt(ha,1),'ha')+kpiIc('home','',L('ساعات التشغيل','Heures de marche'),fmt(h),'h')+'</div>'+
+  '<div class="grid g4">'+kpiIc('energy','',L('الكهرباء المستهلكة','Énergie consommée'),fmt(kw),'kWh')+kpiIc('impact','',L('CO₂ مُتجنَّب (شمسي)','CO₂ évité (solaire)'),fmt(co),'kg')+kpiIc('results','',L('تكلفة المتر المكعب','Coût du m³'),fmt(core4.costM3(.75,TARIF),2),'DA')+kpiIc('maint','',L('أيام تشغيل','Jours d’exploitation'),fmt(days),L('يوم','j'))+'</div>'+
+  '<div class="grid g2"><div class="card"><h2>'+L('الماء المعالج حسب المحطة','Eau traitée par station')+'</h2>'+per.map(function(p){return '<div class="cbar"><b class="mono">'+p[0]+'</b><div><div class="tr"><i style="width:'+(p[1]/mx*100).toFixed(1)+'%;background:var(--treated,#7bc043)"></i></div></div><span class="mono">'+fmt(p[1])+' m³</span></div>'}).join('')+'</div>'+
+  '<div class="card"><h2>'+L('أهداف التنمية المستدامة','Objectifs de développement durable')+'</h2><div class="row2"><b>ODD 6</b><span>'+L('ماء نظيف','Eau propre')+'</span></div><div class="row2"><b>ODD 2</b><span>'+L('القضاء على الجوع / الفلاحة','Faim zéro / agriculture')+'</span></div><div class="row2"><b>ODD 7</b><span>'+L('طاقة نظيفة (المحطات الشمسية)','Énergie propre (stations solaires)')+'</span></div><div class="row2"><b>ODD 13</b><span>'+L('العمل المناخي','Action climatique')+'</span></div></div></div>'+
+  '<p class="note">'+L('الحساب: ','Calcul : ')+M3DAY+' m³/'+L('يوم لكل محطة','jour/station')+' · '+HOURSDAY+' h/'+L('يوم','jour')+' · '+GRID_CO2+' kg CO₂/kWh '+L('(شبكة)','(réseau)')+' · '+TARIF+' DA/kWh. '+L('أرقام تقديرية للعرض، تتعوض بالعدادات الحقيقية.','Estimations de démonstration, à remplacer par les compteurs réels.')+'</p>'};
+V.impact.after=function(){$('#imp-p').onclick=function(){log('impact_print');window.print()}};
+
+/* ---------- 3. agriculteurs ---------- */
+var FQ='',FC='';
+V.farmers=function(){var cs={};FARMERS_DEMO.concat(requests().map(reqToF)).forEach(function(f){cs[f.c]=1});
+  return head(L('الفلاحون','Agriculteurs'),L('القائمة، الربط بالمحطات، والطلبات الجديدة','Annuaire, liaison aux stations, nouvelles demandes')+demoTag())+
+  '<div class="card"><div class="form"><label class="f">'+L('بحث','Rechercher')+'<input id="fq" type="search" value="'+esc(FQ)+'" placeholder="'+L('الاسم…','Nom…')+'"></label><label class="f">'+L('البلدية','Commune')+'<select id="fc"><option value="">'+L('الكل','Toutes')+'</option>'+Object.keys(cs).sort().map(function(c){return '<option'+(c===FC?' selected':'')+'>'+esc(c)+'</option>'}).join('')+'</select></label></div></div>'+
+  '<div class="card tw"><table><thead><tr><th>'+L('الفلاح','Agriculteur')+'</th><th>'+L('البلدية','Commune')+'</th><th>'+L('المحصول','Culture')+'</th><th>ha</th><th>'+L('الهاتف','Tél.')+'</th><th>'+L('المحطة','Station')+'</th></tr></thead><tbody id="ft"></tbody></table></div>'+
+  '<p class="note">'+L('الحسابات الحقيقية لي يصنعهم الفلاحون من التطبيق تتربط من التطبيق (صفحة «الفلاحين» عند المسؤولة). هنا قائمة تجريبية + الطلبات لي جات من صفحة «طلب محطة».','Les vrais comptes créés dans l’application se relient depuis l’app (page « Agriculteurs » de l’admin). Ici : liste de démo + demandes reçues via « Demander une station ».')+'</p>'};
+function reqToF(r){return{n:r.n,c:r.c,st:'',crop:r.crop,ha:r.ha,tel:r.tel?String(r.tel).replace(/\d(?=\d{2})/g,'•'):'',since:r.d,req:true}}
+V.farmers.after=function(){function paint(){var q=FQ.toLowerCase();$('#ft').innerHTML=FARMERS_DEMO.concat(requests().map(reqToF)).filter(function(f){return(!q||f.n.toLowerCase().indexOf(q)>-1)&&(!FC||f.c===FC)}).map(function(f){
+    return '<tr><td>'+esc(f.n)+'</td><td>'+esc(f.c)+'</td><td>'+T(CROPS[f.crop]?CROPS[f.crop][0]:['—','—'])+'</td><td class="mono">'+f.ha+'</td><td class="mono">'+esc(f.tel)+'</td><td>'+(f.st?'<span class="pill ok">'+f.st+'</span>':f.req?'<span class="pill warn">'+L('طلب جديد','Nouvelle demande')+'</span>':'<span class="pill mute">'+L('في الانتظار','En attente')+'</span>')+'</td></tr>'}).join('')||'<tr><td colspan="6" class="note">'+L('لا نتائج','Aucun résultat')+'</td></tr>'}
+  paint();$('#fq').oninput=function(){FQ=this.value;paint()};$('#fc').onchange=function(){FC=this.value;paint()}};
+
+/* ---------- 4. qualité ---------- */
+V.quality=function(){var S=visST();var months=[];for(var m=5;m>=0;m--){var d=new Date(TODAY);d.setMonth(d.getMonth()-m);months.push(d.toISOString().slice(0,7))}
+  return head(L('شهادة جودة الماء','Certificat qualité de l’eau'),L('مقارنة مع مراجع FAO للسقي','Comparaison aux références FAO pour l’irrigation')+demoTag(),'<button class="btn" id="q-p" type="button">'+L('طباعة الشهادة','Imprimer le certificat')+'</button>')+
+  S.map(function(s){var base=s.live?s.out:s.thr*.9;return '<div class="card"><div class="row2" style="border:0;padding:0 0 8px"><b>'+s.id+' · '+esc(s.commune)+(s.live?' <span class="pill ok">'+L('الشهر الحالي حقيقي','Mois en cours réel')+'</span>':'')+'</b><span class="pill '+(core4.faoClass(base)==='severe'?'bad':core4.faoClass(base)==='slight'?'warn':'ok')+'">'+qLab(core4.faoClass(base))+'</span></div><div class="tw"><table><thead><tr><th>'+L('الشهر','Mois')+'</th><th>TDS '+L('متوسط','moyen')+'</th><th>pH</th><th>'+L('الوقت تحت العتبة','Temps sous le seuil')+'</th><th>FAO</th></tr></thead><tbody>'+
+    months.map(function(mo,j){var seed=(s.id.charCodeAt(5)*7+j*13)%17;var t=j===5&&s.live?s.out:base*(.85+seed/100);var ph=j===5&&s.live?s.ph:6.6+seed/20;var pc=Math.min(100,88+seed/1.5);
+      return '<tr><td class="mono">'+mo+'</td><td class="mono">'+fmt(t)+' mg/L</td><td class="mono">'+(ph?ph.toFixed(2):'—')+'</td><td class="mono">'+fmt(pc,0)+'%</td><td>'+qLab(core4.faoClass(t))+'</td></tr>'}).join('')+'</tbody></table></div></div>'}).join('')+
+  '<div class="card"><h2>'+L('المراجع','Références')+'</h2><div class="row2"><span>FAO 29 · '+L('بلا قيود','Sans restriction')+'</span><b>&lt; 450 mg/L</b></div><div class="row2"><span>FAO 29 · '+L('قيود خفيفة إلى متوسطة','Restriction légère à modérée')+'</span><b>450 – 2000 mg/L</b></div><div class="row2"><span>FAO 29 · '+L('قيود شديدة','Restriction sévère')+'</span><b>&gt; 2000 mg/L</b></div><p class="note">'+L('هذه شهادة داخلية للمتابعة، ماشي تحليل مخبري رسمي.','Certificat interne de suivi, pas une analyse de laboratoire officielle.')+'</p></div>'};
+function qLab(c){return c==='none'?L('بلا قيود','Sans restriction'):c==='slight'?L('قيود خفيفة','Restriction légère'):L('قيود شديدة','Restriction sévère')}
+V.quality.after=function(){$('#q-p').onclick=function(){log('quality_print');window.print()}};
+
+/* ---------- 5. membranes ---------- */
+V.membrane=function(){return head(L('صحة الأغشية (RO)','Santé des membranes (RO)'),L('نسبة الرفض والوقت المتبقي قبل التبديل','Taux de rejet et délai avant remplacement')+demoTag())+'<div class="grid g2" id="mb"></div>'+
+  '<p class="note">'+L('غشاء جديد يرفض ≈ 97% من الملح. كي تهبط النسبة تحت 85% ننصحو بالتنظيف ولا التبديل. السرعة تتحسب من تراجع النسبة.','Une membrane neuve rejette ≈ 97 % du sel. Sous 85 % : nettoyage ou remplacement conseillé. Le délai est extrapolé de la pente de déclin.')+'</p>'};
+V.membrane.live=function(){var b=$('#mb');if(!b)return;b.innerHTML=visST().map(function(s){var r=core4.memRej(s),d=core4.memDaysLeft(s),c=d<30?'bad':d<120?'warn':'ok',h=[];for(var j=-29;j<=0;j++)h.push(Math.round(core4.memRej(s,j)*1000)/10);
+  return '<div class="card"><div class="row2" style="border:0;padding:0"><b>'+s.id+' · '+(s.membrane||'BW 4040')+'</b><span class="pill '+c+'">'+(d===0?L('بدّلي دركا','À remplacer'):L('بعد ','Dans ')+d+' '+L('يوم','j'))+'</span></div>'+
+   '<div class="grid g2" style="margin-top:8px"><div class="kpi"><small>'+L('نسبة الرفض','Taux de rejet')+'</small><b>'+(r*100).toFixed(1)+'<i>%</i></b></div><div class="kpi"><small>'+L('الصحة','Santé')+'</small><b>'+Math.round((r-.5)/(.97-.5)*100)+'<i>%</i></b></div></div>'+spark(h,'#2e9b48','m'+s.id.slice(-1))+'<p class="note">'+L('آخر 30 يوم','30 derniers jours')+'</p></div>'}).join('')};
+V.membrane.after=V.membrane.live;
+
+/* ---------- 6. énergie ---------- */
+V.energy=function(){return head(L('الطاقة والتكلفة','Énergie & coûts'),L('الاستهلاك، ثمن المتر المكعب، والطاقة الشمسية','Consommation, coût du m³, solaire')+demoTag())+
+  '<div class="card"><div class="form"><label class="f">'+L('ثمن الكهرباء (دج / kWh)','Tarif électricité (DA / kWh)')+'<input type="number" id="tar" min="1" max="99" step=".1" value="'+TARIF+'"></label></div></div><div class="card tw"><table><thead><tr><th>'+L('المحطة','Station')+'</th><th>'+L('المصدر','Source')+'</th><th>kW</th><th>kWh/'+L('يوم','j')+'</th><th>DA/m³</th><th>DA/'+L('شهر','mois')+'</th></tr></thead><tbody id="en-t"></tbody></table></div>'+
+  '<div class="grid g2" id="en-sol"></div>'};
+V.energy.live=function(){var t=$('#en-t');if(!t)return;t.innerHTML=visST().map(function(s){var g=geo(s),kd=g.kw*HOURSDAY,cm=g.solar?0:core4.costM3(g.kw,TARIF);
+  return '<tr><td class="mono">'+s.id+'</td><td>'+(g.solar?'☀️ '+L('شمسية','Solaire'):'⚡ '+L('شبكة','Réseau'))+'</td><td class="mono">'+g.kw+'</td><td class="mono">'+fmt(kd,1)+'</td><td class="mono">'+fmt(cm,2)+'</td><td class="mono">'+fmt(g.solar?0:kd*30*TARIF)+'</td></tr>'}).join('');
+  var hr=new Date().getHours()+new Date().getMinutes()/60,sun=Math.max(0,Math.sin((hr-6.5)/13*Math.PI));
+  $('#en-sol').innerHTML=visST().filter(function(s){return geo(s).solar}).map(function(s){var pv=Math.round(sun*1.6*100)/100,bat=Math.round(55+sun*35+((s.id.charCodeAt(5)%3)*3)),c=[];for(var h=0;h<24;h++)c.push(Math.round(Math.max(0,Math.sin((h-6.5)/13*Math.PI))*1.6*100)/100);
+   return '<div class="card"><b>'+s.id+' · '+L('بانو شمسي','Panneaux solaires')+' 1.6 kWc</b><div class="grid g2" style="margin-top:8px"><div class="kpi"><small>'+L('الإنتاج دركا','Production actuelle')+'</small><b>'+pv+'<i>kW</i></b></div><div class="kpi"><small>'+L('البطارية','Batterie')+'</small><b>'+bat+'<i>%</i></b></div></div>'+spark(c,'#e6a23c','pv'+s.id.slice(-1))+'<p class="note">'+L('منحنى الإنتاج في اليوم','Courbe de production sur 24 h')+'</p></div>'}).join('')};
+V.energy.after=function(){V.energy.live();$('#tar').onchange=function(){var v=parseFloat(this.value);if(v>0&&v<100){TARIF=v;LS('tarif',v);log('tarif',String(v));V.energy.live()}}};
+
+/* ---------- 7. interventions ---------- */
+var PRI={high:['عاجل','Urgent','bad'],mid:['متوسط','Normal','warn'],low:['عادي','Faible','mute']},TST={open:['مفتوح','Ouvert','warn'],doing:['قيد الإنجاز','En cours','info'],done:['منجز','Terminé','ok']};
+V.tickets=function(){var canEdit=ROLE==='admin'||ROLE==='tech';
+  return head(L('التدخلات (tickets)','Interventions (tickets)'),ROLE==='farmer'?L('بلّغي على مشكل في محطتك','Signalez un problème sur votre station'):L('كل تدخل يتسجل: شكون، وقتاش، واش تصلح','Chaque intervention tracée : qui, quand, quoi'))+
+  '<div class="card"><h2>'+L('تذكرة جديدة','Nouveau ticket')+'</h2><div class="form"><label class="f">'+L('المحطة','Station')+'<select id="tk-s">'+visST().map(function(s){return '<option>'+s.id+'</option>'}).join('')+'</select></label><label class="f">'+L('المشكل','Problème')+'<input id="tk-t" maxlength="80" placeholder="'+L('مثال: المضخة ما تخدمش','Ex. : la pompe ne démarre pas')+'"></label><label class="f">'+L('الأولوية','Priorité')+'<select id="tk-p"><option value="mid">'+T(PRI.mid)+'</option><option value="high">'+T(PRI.high)+'</option><option value="low">'+T(PRI.low)+'</option></select></label></div><div class="bar" style="margin-top:10px"><button class="btn" id="tk-add" type="button">'+L('إرسال','Envoyer')+'</button></div><div class="err" id="tk-e"></div></div>'+
+  '<div class="card tw"><table><thead><tr><th>#</th><th>'+L('المحطة','Station')+'</th><th>'+L('المشكل','Problème')+'</th><th>'+L('الأولوية','Priorité')+'</th><th>'+L('التاريخ','Date')+'</th><th>'+L('الحالة','Statut')+'</th>'+(canEdit?'<th></th>':'')+'</tr></thead><tbody id="tk-b"></tbody></table></div>'};
+V.tickets.after=function(){var canEdit=ROLE==='admin'||ROLE==='tech';
+  function paint(){var ids=visST().map(function(s){return s.id});$('#tk-b').innerHTML=tickets().filter(function(t){return ids.indexOf(t.st)>-1}).sort(function(a,b){return b.id-a.id}).map(function(t){var nx=t.state==='open'?'doing':t.state==='doing'?'done':'';
+    return '<tr><td class="mono">'+t.id+'</td><td class="mono">'+t.st+'</td><td>'+esc(typeof t.t==='string'?t.t:T(t.t))+'</td><td><span class="pill '+PRI[t.pri][2]+'">'+T(PRI[t.pri])+'</span></td><td class="mono">'+t.d+'</td><td><span class="pill '+TST[t.state][2]+'">'+T(TST[t.state])+'</span></td>'+(canEdit?'<td>'+(nx?'<button class="btn sm" data-tk="'+t.id+'" data-nx="'+nx+'">'+(nx==='doing'?L('بدا','Démarrer'):L('كمل','Clôturer'))+'</button>':'')+'</td>':'')+'</tr>'}).join('')}
+  paint();
+  $('#tk-add').onclick=function(){var txt=$('#tk-t').value.trim();if(txt.length<3){$('#tk-e').textContent=L('اكتبي المشكل','Décrivez le problème');return}$('#tk-e').textContent='';var a=tickets(),id=a.reduce(function(m,t){return Math.max(m,t.id)},0)+1;
+    a.push({id:id,st:$('#tk-s').value,t:txt,who:RN[ROLE][1],pri:$('#tk-p').value,state:'open',d:ds(new Date()),note:''});LS('tickets',a);log('ticket_new','#'+id);$('#tk-t').value='';toast(L('التذكرة تبعثت','Ticket envoyé'));paint()};
+  $('#tk-b').onclick=function(e){var b=e.target.closest('[data-tk]');if(!b||!canEdit)return;var a=tickets();a.forEach(function(t){if(t.id==+b.dataset.tk)t.state=b.dataset.nx});LS('tickets',a);log('ticket_'+b.dataset.nx,'#'+b.dataset.tk);paint()}};
+
+/* ---------- 8. stock ---------- */
+V.stock=function(){return head(L('مخزون قطع الغيار','Stock de pièces'),L('واش كاين، وواش لازم نشريو','Ce qui reste, ce qu’il faut commander')+demoTag())+'<div class="grid g4" id="sk-k"></div><div class="card tw"><table><thead><tr><th>'+L('القطعة','Pièce')+'</th><th>'+L('الكمية','Quantité')+'</th><th>'+L('الحد الأدنى','Minimum')+'</th><th>'+L('الحالة','État')+'</th><th>'+L('الثمن','Prix')+'</th><th></th></tr></thead><tbody id="sk-b"></tbody></table></div>'};
+V.stock.after=function(){function paint(){var a=stock(),low=a.filter(function(x){return x.q<x.min}),val=a.reduce(function(s,x){return s+x.q*x.p},0),buy=low.reduce(function(s,x){return s+(x.min-x.q)*x.p},0);
+    $('#sk-k').innerHTML=kpiIc('stock','',L('أنواع القطع','Références'),a.length)+kpiIc('alerts','',L('تحت الحد','Sous le minimum'),low.length)+kpiIc('results','',L('قيمة المخزون','Valeur du stock'),fmt(val),'DA')+kpiIc('impact','',L('ميزانية الشراء','Budget de réassort'),fmt(buy),'DA');
+    $('#sk-b').innerHTML=a.map(function(x,j){var c=x.q<x.min?'bad':x.q===x.min?'warn':'ok';return '<tr><td>'+T(x.n)+'</td><td class="mono">'+x.q+' '+T(x.u)+'</td><td class="mono">'+x.min+'</td><td><span class="pill '+c+'">'+(c==='bad'?L('لازم نشريو','À commander'):c==='warn'?L('على الحد','Au minimum'):L('كافي','Suffisant'))+'</span></td><td class="mono">'+fmt(x.p)+' DA</td><td><button class="btn sm ghost" data-sk="'+j+'" data-d="-1" aria-label="-1">−</button> <button class="btn sm ghost" data-sk="'+j+'" data-d="1" aria-label="+1">+</button></td></tr>'}).join('')}
+  paint();$('#sk-b').onclick=function(e){var b=e.target.closest('[data-sk]');if(!b)return;var a=stock(),x=a[+b.dataset.sk];x.q=Math.max(0,x.q+(+b.dataset.d));LS('stock',a);log('stock',x.k+' '+b.dataset.d);paint()}};
+
+/* ---------- 9. cultures & météo ---------- */
+var WX={};
+V.crops=function(){var S=visST(),s0=S[0];return head(L('المحاصيل والطقس','Cultures & météo'),L('شحال من ماء يحتاج محصولك، وهل الماء صالح ليه','Besoin en eau de la culture et tolérance au sel'))+
+  '<div class="card"><div class="form"><label class="f">'+L('المحطة','Station')+'<select id="cr-s">'+S.map(function(s){return '<option value="'+s.id+'">'+s.id+' · '+esc(s.commune)+'</option>'}).join('')+'</select></label><label class="f">'+L('المحصول','Culture')+'<select id="cr-c">'+Object.keys(CROPS).map(function(c){return '<option value="'+c+'"'+(c===geo(s0).crop?' selected':'')+'>'+T(CROPS[c][0])+'</option>'}).join('')+'</select></label><label class="f">'+L('المساحة (هكتار)','Surface (ha)')+'<input type="number" id="cr-h" min=".1" max="50" step=".1" value="'+geo(s0).ha+'"></label></div></div>'+
+  '<div class="grid g4" id="cr-k"></div><div class="card" id="cr-w"><p class="note">'+L('نحمّل الطقس…','Chargement de la météo…')+'</p></div>'+
+  '<p class="note">'+L('المراجع: معامل المحصول Kc (FAO-56) وعتبة تحمّل الملوحة (FAO-29). التبخر ET0 من Open-Meteo.','Références : coefficient cultural Kc (FAO-56), seuil de tolérance au sel (FAO-29). ET0 : Open-Meteo.')+'</p>'};
+V.crops.after=function(){function st(){return ST.filter(function(s){return s.id===$('#cr-s').value})[0]}
+  function paint(){var s=st(),g=geo(s),c=$('#cr-c').value,ha=Math.max(.1,parseFloat($('#cr-h').value)||1),w=WX[s.id],et0=w&&w.et0?w.et0[0]:6,need=core4.needM3(et0,c,ha),ok=core4.cropOk(s.out,c),fit=need/M3DAY;
+    $('#cr-k').innerHTML=kpiIc('crops','',L('حاجة الماء اليوم','Besoin du jour'),fmt(need,1),'m³')+kpiIc('home','','ET0',fmt(et0,1),'mm/'+L('يوم','j'))+kpiIc('stations','',L('محطات لازمة','Stations nécessaires'),fmt(Math.ceil(fit*10)/10,1))+
+      '<div class="card kpi ic"><div class="ki" style="background:'+(ok?'var(--accent-soft)':'#fde8e7')+';color:'+(ok?'var(--brand)':'#d9534f')+'"><svg viewBox="0 0 24 24"><path d="'+IC.quality+'"/></svg></div><div><small>'+L('الماء الخارج','Eau de sortie')+' · '+fmt(s.out)+' mg/L</small><b style="font-size:17px">'+(ok?L('صالح لهذا المحصول','Adaptée à la culture'):L('مالح بزاف لهذا المحصول','Trop salée pour cette culture'))+'</b></div></div>';
+    if(!w){$('#cr-w').innerHTML='<p class="note">'+L('نحمّل الطقس…','Chargement de la météo…')+'</p>';return}
+    if(w.err){$('#cr-w').innerHTML='<p class="note">'+L('الطقس ما تحمّلش (الاتصال). نستعملو ET0 = 6 mm.','Météo indisponible (connexion). ET0 par défaut : 6 mm.')+'</p>';return}
+    var tip=w.tmax[0]>=35?L('حر قوي اليوم: اسقي الصباح بكري ولا العشية باش يقل التبخر.','Forte chaleur : irriguez tôt le matin ou le soir.'):w.rain[0]>=3?L('كاين شتا اليوم: نقصي السقي.','Pluie prévue : réduisez l’irrigation.'):L('طقس عادي: السقي العادي.','Conditions normales : irrigation habituelle.');
+    $('#cr-w').innerHTML='<h2>'+L('الطقس في ','Météo à ')+esc(s.commune)+'</h2><div class="tw"><table><thead><tr><th>'+L('اليوم','Jour')+'</th><th>T max</th><th>'+L('شتا','Pluie')+'</th><th>ET0</th><th>'+L('الحاجة','Besoin')+'</th></tr></thead><tbody>'+w.d.map(function(d,j){return '<tr><td class="mono">'+d.slice(5)+'</td><td class="mono">'+fmt(w.tmax[j],0)+' °C</td><td class="mono">'+fmt(w.rain[j],1)+' mm</td><td class="mono">'+fmt(w.et0[j],1)+' mm</td><td class="mono">'+fmt(core4.needM3(w.et0[j],c,ha),1)+' m³</td></tr>'}).join('')+'</tbody></table></div><p class="note">💡 '+tip+'</p>'}
+  function wx(){var s=st();if(WX[s.id]){paint();return}var g=geo(s);paint();
+    fetch('https://api.open-meteo.com/v1/forecast?latitude='+g.lat+'&longitude='+g.lng+'&daily=temperature_2m_max,precipitation_sum,et0_fao_evapotranspiration&timezone=auto&forecast_days=5').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){var d=j.daily;WX[s.id]={d:d.time,tmax:d.temperature_2m_max,rain:d.precipitation_sum,et0:d.et0_fao_evapotranspiration};if($('#cr-w'))paint()}).catch(function(){WX[s.id]={err:1};if($('#cr-w'))paint()})}
+  $('#cr-s').onchange=function(){var g=geo(st());$('#cr-c').value=g.crop;$('#cr-h').value=g.ha;wx()};$('#cr-c').onchange=paint;$('#cr-h').oninput=paint;wx()};
+
+/* ---------- 10. notifications ---------- */
+var NR0={tds:true,off:true,ph:true,mem:true,maint:false,daily:false};
+V.notify=function(){var r=LS('nrules')||NR0,ex=L('⚠️ NEMA · NM-002: الماء مالح (TDS 2310). المضخة راهي تخدم. اتصل بالتقني إذا بقى.','⚠️ NEMA · NM-002 : eau trop salée (TDS 2310). Pompe en marche. Contactez le technicien si cela persiste.');
+  var rows=[['tds',['ماء مالح (TDS فوق العتبة)','Eau trop salée (TDS > seuil)']],['off',['المحطة انقطعت','Station hors ligne']],['ph',['pH خارج المجال','pH hors plage']],['mem',['الغشاء لازم يتبدل','Membrane à remplacer']],['maint',['تذكير بالصيانة','Rappel de maintenance']],['daily',['ملخص يومي','Résumé quotidien']]];
+  return head(L('الإشعارات SMS / WhatsApp','Notifications SMS / WhatsApp'),L('للفلاحين لي ما عندهمش التطبيق','Pour les agriculteurs sans application')+demoTag())+
+  '<div class="grid g2"><div class="card"><h2>'+L('متى نبعثو','Quand envoyer')+'</h2>'+rows.map(function(x){return '<label class="row2" style="cursor:pointer"><span>'+T(x[1])+'</span><input type="checkbox" data-nr="'+x[0]+'"'+(r[x[0]]?' checked':'')+'></label>'}).join('')+'</div>'+
+  '<div class="card"><h2>'+L('مثال على الرسالة','Exemple de message')+'</h2><div style="background:var(--accent-soft);border-radius:14px;padding:12px;max-width:320px">'+ex+'</div><p class="note">'+L('الطول: ','Longueur : ')+ex.length+' '+L('حرف','caractères')+'</p>'+
+  '<h2 style="margin-top:12px">'+L('المستقبلون','Destinataires')+'</h2>'+FARMERS_DEMO.filter(function(f){return f.st}).map(function(f){return '<div class="row2"><span>'+esc(f.n)+' · '+f.st+'</span><span class="mono">'+f.tel+'</span></div>'}).join('')+'</div></div>'+
+  '<p class="note">'+L('الإرسال الحقيقي مزال ما تربطش. يحتاج مزوّد SMS (مثلا مزوّد جزائري ولا WhatsApp Business API).','Envoi réel non connecté : nécessite un fournisseur SMS (opérateur algérien ou WhatsApp Business API).')+'</p>'};
+V.notify.after=function(){$('#view').onchange=function(e){var k=e.target.dataset&&e.target.dataset.nr;if(!k)return;var r=LS('nrules')||Object.assign({},NR0);r[k]=e.target.checked;LS('nrules',r);log('notify_rule',k+'='+e.target.checked);toast(L('تسجّل','Enregistré'))}};
+
+/* ---------- 11. données ouvertes ---------- */
+V.opendata=function(){var base='{FIREBASE_URL}';
+  return head(L('البيانات المفتوحة','Données ouvertes'),L('للجامعات والباحثين: نفس البيانات، بصيغة مفتوحة','Pour universités et chercheurs : les mêmes données, en format ouvert'),'<button class="btn" id="od-csv" type="button">CSV · '+L('كل المحطات','toutes les stations')+'</button><button class="btn ghost" id="od-json" type="button">JSON</button>')+
+  '<div class="card"><h2>API '+L('(قراءة فقط)','(lecture seule)')+'</h2><div class="tw"><table><thead><tr><th>'+L('الطلب','Requête')+'</th><th>'+L('المحتوى','Contenu')+'</th></tr></thead><tbody>'+
+  '<tr><td class="mono">GET '+base+'/sensors.json</td><td>'+L('آخر قراءة: tds, ph, pump, timestamp','Dernière mesure : tds, ph, pump, timestamp')+'</td></tr>'+
+  '<tr><td class="mono">GET '+base+'/history.json?orderBy="$key"&amp;limitToLast=60</td><td>'+L('السجل كل دقيقة: tds, ph, temp, level, pump, t','Historique minute : tds, ph, temp, level, pump, t')+'</td></tr>'+
+  '<tr><td class="mono">GET '+base+'/alerts.json?orderBy="$key"&amp;limitToLast=20</td><td>'+L('التنبيهات: type, v, t','Alertes : type, v, t')+'</td></tr>'+
+  '<tr><td class="mono">GET '+base+'/control.json</td><td><span class="pill bad">401</span> '+L('محمي: للمحطة والمسؤول برك','Protégé : station et admin uniquement')+'</td></tr></tbody></table></div>'+
+  '<p class="note">'+L('العنوان الحقيقي يتعطى للشريك بطلب، ما يتنشرش هنا.','L’URL réelle est communiquée sur demande, elle n’est pas publiée ici.')+' · '+L('الرخصة المقترحة: CC BY 4.0','Licence proposée : CC BY 4.0')+'</p></div>'+
+  '<div class="card"><h2>'+L('معاينة','Aperçu')+'</h2><pre class="mono" id="od-pre" style="white-space:pre-wrap;font-size:12px;max-height:260px;overflow:auto;margin:0"></pre></div>'};
+function odRows(){var r=[];visST().forEach(function(s){var n=s.hist.length;s.hist.forEach(function(v,j){r.push([s.id,s.commune,j-n+1,s.live?'':s.histRaw[j],v,s.live?'real':'demo'])})});return r}
+V.opendata.after=function(){var head0=['station','commune','t_index','tds_raw','tds_out','source'];$('#od-pre').textContent=core.toCSV(head0,odRows().slice(-12));
+  function dl(name,txt,type){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+  $('#od-csv').onclick=function(){log('opendata_csv');dl('nema_stations.csv',core.toCSV(head0,odRows()),'text/csv')};
+  $('#od-json').onclick=function(){log('opendata_json');dl('nema_stations.json',JSON.stringify(visST().map(function(s){var g=geo(s);return{id:s.id,commune:s.commune,lat:g.lat,lng:g.lng,solar:g.solar,tds_out:Math.round(s.out),ph:s.ph,online:s.online,source:s.live?'real':'demo'}}),null,2),'application/json')}};
+
+/* ---------- 12. demander une station ---------- */
+V.request=function(){return head(L('طلب محطة NEMA','Demander une station NEMA'),L('للفلاحين: املأ الطلب والفريق يتصل بيك','Agriculteurs : remplissez la demande, l’équipe vous rappelle'))+
+  '<div class="card"><div class="form">'+
+  '<label class="f">'+L('الاسم واللقب','Nom et prénom')+'<input id="rq-n" maxlength="40"></label>'+
+  '<label class="f">'+L('البلدية','Commune')+'<input id="rq-c" maxlength="40" list="rq-cl"><datalist id="rq-cl">'+WELLS.map(function(w){return '<option>'+w[0]+'</option>'}).join('')+'</datalist></label>'+
+  '<label class="f">'+L('الهاتف','Téléphone')+'<input id="rq-t" inputmode="tel" maxlength="14" placeholder="05 / 06 / 07…"></label>'+
+  '<label class="f">'+L('المحصول','Culture')+'<select id="rq-cr">'+Object.keys(CROPS).map(function(c){return '<option value="'+c+'">'+T(CROPS[c][0])+'</option>'}).join('')+'</select></label>'+
+  '<label class="f">'+L('المساحة (هكتار)','Surface (ha)')+'<input id="rq-h" type="number" min=".1" max="50" step=".1" value="1"></label>'+
+  '<label class="f">'+L('ملوحة البئر إذا تعرفها (mg/L)','Salinité du puits si connue (mg/L)')+'<input id="rq-s" type="number" min="0" max="20000" step="100"></label>'+
+  '</div><div class="bar" style="margin-top:10px"><button class="btn lg" id="rq-go" type="button">'+L('بعث الطلب','Envoyer la demande')+'</button></div><div class="err" id="rq-e"></div></div>'+
+  '<div class="card" id="rq-list"></div><p class="note">'+L('في هذي النسخة الطلب يتسجل في هذا المتصفح برك (يبان في صفحة «الفلاحون»).','Dans cette maquette, la demande est enregistrée dans ce navigateur (visible dans « Agriculteurs »).')+'</p>'};
+V.request.after=function(){function list(){var a=requests();$('#rq-list').innerHTML='<h2>'+L('الطلبات المسجلة','Demandes enregistrées')+' ('+a.length+')</h2>'+(a.map(function(r){return '<div class="row2"><span>'+esc(r.n)+' · '+esc(r.c)+'</span><span class="pill warn">'+r.d+'</span></div>'}).join('')||'<p class="note">'+L('ما كاين حتى طلب.','Aucune demande.')+'</p>')}
+  list();$('#rq-go').onclick=function(){var n=$('#rq-n').value.trim(),c=$('#rq-c').value.trim(),t=$('#rq-t').value.replace(/\s/g,''),h=parseFloat($('#rq-h').value);
+    var e=n.length<3?L('اكتبي الاسم','Nom requis'):c.length<2?L('اكتبي البلدية','Commune requise'):!/^0[5-7]\d{8}$/.test(t)?L('رقم هاتف جزائري: 10 أرقام يبدا بـ 05/06/07','Téléphone algérien : 10 chiffres commençant par 05/06/07'):!(h>0&&h<=50)?L('المساحة بين 0.1 و 50','Surface entre 0,1 et 50'):'';
+    $('#rq-e').textContent=e;if(e)return;var a=requests();a.push({n:n,c:c,tel:t,crop:$('#rq-cr').value,ha:h,sal:+$('#rq-s').value||null,d:ds(new Date())});LS('req',a);log('station_request',c);toast(L('الطلب تبعث، شكرا!','Demande envoyée, merci !'));
+    ['rq-n','rq-c','rq-t','rq-s'].forEach(function(id){$('#'+id).value=''});list()}};
+
+/* ---------- tests unitaires (ajoutés à la page Tests si elle les lit) ---------- */
+window.NEMA4_TESTS=[
+ ['FAO: 300 → none',core4.faoClass(300)==='none'],['FAO: 1500 → slight',core4.faoClass(1500)==='slight'],['FAO: 2500 → severe',core4.faoClass(2500)==='severe'],
+ ['Orge tolère 3000 mg/L',core4.cropOk(3000,'barley')],['Oignon ne tolère pas 1000 mg/L',!core4.cropOk(1000,'onion')],
+ ['Besoin: ET0 6 × Kc 0.95 × 1 ha = 57 m³',Math.abs(core4.needM3(6,'palm',1)-57)<1e-9],
+ ['Coût m³ > 0',core4.costM3(.75,4.2)>0],['Membrane: délai ≥ 0',ST.every(function(s){return core4.memDaysLeft(s)>=0})]];
+})();
+
+/* remove old pages not in the v4 plan */
+(function(){var drop=['sim','uat','tests','activity','about'];for(var k=PAGES.length-1;k>=0;k--)if(drop.indexOf(PAGES[k][0])>-1)PAGES.splice(k,1);
+ PAGES.forEach(function(p){if(['home','stations','alerts','results','settings'].indexOf(p[0])>-1&&p[2].indexOf('partner')<0)p[2]+=',partner'})})();
 /* ---------- init ---------- */
 (function init(){var l=store('nema_lang');if(l==='fr'||l==='ar')LANG=l;setTheme(THEME);
   document.addEventListener('keydown',onKey);document.addEventListener('mousedown',outside);
