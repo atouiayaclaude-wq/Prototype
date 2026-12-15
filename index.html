@@ -903,7 +903,7 @@ function loginView(){
   var i=LANG==='ar'?0:1;
   $('#root').innerHTML='<div class="login"><div class="card lcard"><div class="bar" style="justify-content:space-between"><span class="seg" id="lg"><button data-l="ar" class="'+(LANG==='ar'?'on':'')+'">العربية</button><button data-l="fr" class="'+(LANG==='fr'?'on':'')+'">Français</button></span><button class="ib" id="lg-theme" type="button" aria-label="'+L('المظهر','Thème')+'">'+svgI(THEME==='dark'?'moon':'sun')+'</button></div>'+
   '<div class="brand" style="padding:0">'+LOGO+'<div style="display:block"><b style="color:var(--brand)">NEMA</b></div></div><h1>'+L('مرحبا في منصة NEMA','Bienvenue sur la plateforme NEMA')+'</h1><p class="note" style="margin:0">'+L('اختاري دورا لتجربة المنصة. لا كلمة سر في هذه النسخة.','Choisissez un rôle pour tester. Pas de mot de passe dans cette maquette.')+'</p>'+
-  [['farmer',['فلاح','Agriculteur'],['أرى قراءات محطتي وتنبيهاتها','Je vois les mesures et alertes de ma station']],['tech',['تقني','Technicien'],['أتحكم في المضخة والعتبة والصيانة','Je pilote pompe, seuil et maintenance']],['admin',['مسؤول','Administrateur'],['أرى كل شيء وأسير المستخدمين','Je vois tout et gère les utilisateurs']],['partner',['شريك (GIZ)','Partenaire (GIZ)'],['أشوف الأثر والإحصائيات (قراءة فقط)','Je consulte l’impact et les statistiques (lecture seule)']]].map(function(r){return '<button class="rolebtn" data-r="'+r[0]+'" type="button"><b>'+r[1][i]+'</b><span>'+r[2][i]+'</span></button>'}).join('')+'<p class="note" style="margin:0">'+L('اضغطي Ctrl+K بعد الدخول لفتح لوحة الأوامر.','Après connexion, Ctrl+K ouvre la palette de commandes.')+'</p></div>'+
+  [['farmer',['فلاح','Agriculteur'],['أرى قراءات محطتي وتنبيهاتها','Je vois les mesures et alertes de ma station']],['tech',['تقني','Technicien'],['أتحكم في المضخة والعتبة والصيانة','Je pilote pompe, seuil et maintenance']],['admin',['مسؤول','Administrateur'],['أرى كل شيء وأسير المستخدمين','Je vois tout et gère les utilisateurs']],['partner',['شريك','Partenaire'],['أشوف الأثر والإحصائيات (قراءة فقط)','Je consulte l’impact et les statistiques (lecture seule)']]].map(function(r){return '<button class="rolebtn" data-r="'+r[0]+'" type="button"><b>'+r[1][i]+'</b><span>'+r[2][i]+'</span></button>'}).join('')+'<p class="note" style="margin:0">'+L('اضغطي Ctrl+K بعد الدخول لفتح لوحة الأوامر.','Après connexion, Ctrl+K ouvre la palette de commandes.')+'</p></div>'+
   '<div class="h3stage"><div class="h3hint">'+L('اسحبي للتدوير','Glissez pour tourner')+'</div><div class="h3box" id="h3" role="img" aria-label="'+L('نموذج ثلاثي الأبعاد لوحدة NEMA','Modèle 3D de l’unité NEMA')+'"></div><div class="h3chips" id="h3c"></div></div></div>';
   $('#lg').onclick=function(e){var l=e.target.dataset.l;if(l&&l!==LANG){LANG=l;store('nema_lang',l);mount()}};
   $('#lg-theme').onclick=function(){cycleTheme();this.innerHTML=svgI(THEME==='dark'?'moon':'sun')};
@@ -988,8 +988,8 @@ Object.assign(IC,{map:'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',impac
  quality:'M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6zM9 12l2 2 4-4',membrane:'M4 8h16v8H4zM4 12h16M8 8v8M12 8v8M16 8v8',energy:'M13 2L4 14h7l-1 8 9-12h-7z',
  tickets:'M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4zM10 7v12',stock:'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10',crops:'M12 21V10M12 10c0-4 3-6 7-6 0 4-3 6-7 6M12 13c0-3-2-5-6-5 0 3 2 5 6 5',
  notify:'M4 5h16v11H8l-4 4zM8 9h8M8 12h5',opendata:'M8 8l-4 4 4 4M16 8l4 4-4 4M13 5l-2 14',request:'M12 5v14M5 12h14'});
-RN.partner=['شريك (GIZ)','Partenaire (GIZ)'];
-USERS.push({n:['شريك ممول (GIZ)','Partenaire financeur (GIZ)'],r:'partner',scope:['قراءة فقط · كل المحطات','Lecture seule · toutes les stations']});
+RN.partner=['شريك','Partenaire'];
+USERS.push({n:['شريك ممول','Partenaire financeur'],r:'partner',scope:['قراءة فقط · كل المحطات','Lecture seule · toutes les stations']});
 
 /* ---------- 1. carte ---------- */
 var LF=null,MAPO=null,MAPL={};
